@@ -29,6 +29,10 @@ const props = withDefaults(
     resetAfterSentMs?: number
     currency?: 'EUR' | 'CHF'
     exchangeRate?: number
+    // A signed-in customer may also buy the package at these rates right away;
+    // a request stays for a price the team agrees with them.
+    buyable?: boolean
+    buying?: boolean
   }>(),
   {
     endpoint: '/api/package-requests',
@@ -39,9 +43,16 @@ const props = withDefaults(
     resetAfterSentMs: 0,
     currency: 'CHF',
     exchangeRate: 1,
+    buyable: false,
+    buying: false,
   },
 )
-const emit = defineEmits<{ sent: [] }>()
+const emit = defineEmits<{ sent: []; buy: [value: { posts: number; videos: number; autoRenew: boolean }] }>()
+const autoRenew = ref(false)
+function buy() {
+  if (form.postsRequested < 1) return
+  emit('buy', { posts: form.postsRequested, videos: form.videosRequested, autoRenew: autoRenew.value })
+}
 // The page around the form may show the chosen volume and its price, so the
 // number is shared rather than duplicated.
 const postsModel = defineModel<number>('posts', { default: 0 })
@@ -424,6 +435,25 @@ async function submit() {
         </p>
       </div>
     </div>
+    <template v-if="buyable">
+      <div class="rounded-lg border border-default p-3">
+        <UCheckbox
+          v-model="autoRenew"
+          :label="t('billing.autoRenewLabel')"
+          :description="t('billing.autoRenewConsent', { price: money(estimatedTotal) })"
+        />
+      </div>
+      <UButton
+        icon="i-lucide-credit-card"
+        :loading="buying"
+        :disabled="form.postsRequested < 1 || sending"
+        :label="t('billing.buyPackageNow')"
+        size="lg"
+        block
+        @click="buy"
+      />
+      <p class="text-center text-xs text-muted">{{ t('billing.buyPackageOrRequest') }}</p>
+    </template>
     <UButton
       type="submit"
       :loading="sending"
@@ -431,6 +461,7 @@ async function submit() {
       trailing-icon="i-lucide-send"
       size="lg"
       block
+      :variant="buyable ? 'outline' : 'solid'"
       class="landing-request-submit"
     />
     </UForm>

@@ -28,9 +28,15 @@ export default defineEventHandler(async (event) => {
   const data = payload.data as {
     id?: string
     status?: string
-    custom_data?: { orderId?: string }
+    custom_data?: { orderId?: string } | null
     items?: Array<{ quantity?: number }>
+    origin?: string
+    subscription_id?: string | null
+    billing_period?: { starts_at?: string; ends_at?: string } | null
+    scheduled_change?: { action?: string } | null
   }
+  // A charge Paddle made on its own for a subscription the customer agreed to.
+  const renewal = data.origin === 'subscription_recurring' && !!data.subscription_id
 
   // Read before the database transaction opens, so no lock waits on Paddle.
   const paid = payload.event_type === 'transaction.paid' || payload.event_type === 'transaction.completed'
@@ -45,7 +51,15 @@ export default defineEventHandler(async (event) => {
        VALUES($1,$2,$3,$4) ON CONFLICT(event_id) DO NOTHING RETURNING event_id`,
       [payload.event_id, payload.event_type, payload.occurred_at, payload],
     )
-    if (paid) {
+    if (paid && renewal) {
+      if (!data.id)
+        throw createError({ statusCode: 400, message: 'server.PADDLE_PAYMENT_REFERENCE_INVALID' })
+      await client.query(
+        `SELECT app.process_paddle_renewal($1,$2,$3,$4,$5)`,
+        [data.subscription_id, data.id, payload.event_id,
+          data.billing_period?.starts_at ?? null, data.billing_period?.ends_at ?? null],
+      )
+    } else if (paid) {
       if (!data.id || !data.custom_data?.orderId)
         throw createError({ statusCode: 400, message: 'server.PADDLE_PAYMENT_REFERENCE_INVALID' })
       await client.query(
@@ -56,6 +70,14 @@ export default defineEventHandler(async (event) => {
         `SELECT app.process_paddle_payment($1,$2,$3)`,
         [data.custom_data.orderId, data.id, payload.event_id],
       )
+      // The first charge of a subscription the customer chose at checkout.
+      if (data.subscription_id)
+        await client.query(
+          `SELECT app.link_paddle_subscription($1,$2,$3)`,
+          [data.custom_data.orderId, data.subscription_id, data.billing_period?.ends_at ?? null],
+        )
+    }
+    if (paid) {
       // The invoice is our internal record; failing to issue it must not undo
       // the credits the customer paid for. Rerunning
       // app.issue_paddle_invoice with the transaction id issues it later.
@@ -68,6 +90,15 @@ export default defineEventHandler(async (event) => {
         console.error(`Paddle transaction ${data.id}: invoice not issued`, error)
       }
     }
+    // Paddle tells whether the subscription will charge again: a cancellation
+    // made in Paddle, by the customer here, or after payments kept failing.
+    if (data.id && (payload.event_type === 'subscription.updated' || payload.event_type === 'subscription.canceled'))
+      await client.query(
+        `SELECT app.set_paddle_auto_renew($1,$2)`,
+        [data.id, payload.event_type === 'subscription.updated'
+          && ['active', 'trialing', 'past_due'].includes(data.status || '')
+          && data.scheduled_change?.action !== 'cancel'],
+      )
     await client.query(
       `UPDATE paddle_webhook_events SET processed_at=now() WHERE event_id=$1`,
       [payload.event_id],

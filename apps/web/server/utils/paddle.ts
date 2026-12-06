@@ -185,6 +185,31 @@ export async function createPaddleTransaction(input: {
   return payload.data.id
 }
 
+/**
+ * Stops a subscription at the end of the period already paid, or takes that
+ * scheduled stop back. Paddle charges nothing more after the stop.
+ */
+export async function setPaddleSubscriptionRenewal(subscriptionId: string, enabled: boolean) {
+  const apiKey = paddleApiKey()
+  if (!apiKey) throw new Error('PADDLE_API_KEY is not configured')
+  const path = `${paddleApiBaseUrl()}/subscriptions/${encodeURIComponent(subscriptionId)}`
+  const response = enabled
+    ? await fetch(path, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scheduled_change: null }),
+      })
+    : await fetch(`${path}/cancel`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ effective_from: 'next_billing_period' }),
+      })
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null) as { error?: { detail?: string } } | null
+    throw new Error(payload?.error?.detail || `Paddle subscription change failed (${response.status})`)
+  }
+}
+
 /** Verifies Paddle's ts:h1 signature against the raw request body. */
 export function verifyPaddleSignature(rawBody: string, signature: string, secret: string) {
   const parts = Object.fromEntries(signature.split(';').map((part) => {

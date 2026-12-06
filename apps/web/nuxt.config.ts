@@ -83,7 +83,12 @@ export default defineNuxtConfig({
   },
   vite: {
     server: {
-      allowedHosts: appHost ? [appHost] : [],
+      // DEV_ALLOWED_HOSTS lets a local tunnel (e.g. .trycloudflare.com) reach
+      // the dev server so a payment provider can deliver webhooks to it.
+      allowedHosts: [
+        ...(appHost ? [appHost] : []),
+        ...(process.env.DEV_ALLOWED_HOSTS || '').split(',').map(host => host.trim()).filter(Boolean),
+      ],
     },
   },
   ui: { fonts: false },
