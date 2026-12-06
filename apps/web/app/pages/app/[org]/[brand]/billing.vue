@@ -20,13 +20,15 @@ function initializePaddle() {
         // The payment is already approved by Paddle. Hide the stale offer
         // immediately; the package, quotas and credits are refreshed while
         // the webhook finishes in the background.
-        paidProposalId.value = packageProposal.value?.id ?? null
+        // An add-on bought here has no offer to hide.
+        if (checkoutKind === 'proposal') paidProposalId.value = packageProposal.value?.id ?? null
         void refreshAfterPayment()
       }
     },
   })
   paddleReady.value = true
 }
+let checkoutKind: 'proposal' | 'addon' = 'proposal'
 let paddleLoadPromise: Promise<void> | undefined
 function loadPaddle() {
   if (paddleReady.value) return Promise.resolve()
@@ -63,10 +65,8 @@ const { data: platformPricing } = await useFetch<{ videoPriceCents: number; post
 const requestOpen = ref(false)
 const postRequestOpen = ref(false)
 const postsRequested = ref(DEFAULT_PACKAGE_REQUEST.posts)
-const sendingPostRequest = ref(false)
 const videoRequestOpen = ref(false)
 const videosRequested = ref(1)
-const sendingVideoRequest = ref(false)
 const creditRequestOpen = ref(false)
 // The low-credit reminder asks for a request dialog, from this page or another
 // one; a direct link with ?request= does the same.
@@ -98,8 +98,6 @@ watch(pendingRequest, (asked) => {
 const offerOpen = ref(false)
 const paidProposalId = ref<string | null>(null)
 const creditsRequested = ref(500)
-const creditMessage = ref('')
-const sendingCreditRequest = ref(false)
 const payingProposal = ref(false)
 const decliningProposal = ref(false)
 const preparedProposalId = ref<string | null>(null)
@@ -173,51 +171,89 @@ const creditPrice = computed(() => billing.value?.creditPrice || 0)
 const canBuyCredits = computed(() => !!customPackage.value)
 const videoPrice = computed(() => ((platformPricing.value?.videoPriceCents ?? 200) / 100) * (billing.value?.exchangeRate || 1))
 const postPrice = computed(() => ((platformPricing.value?.postPriceCents ?? 0) / 100) * (billing.value?.exchangeRate || 1))
-// With a package running, posts are added to it rather than asking for a new
-// package, so this request carries posts only.
-async function sendPostRequest() {
-  if (sendingPostRequest.value || postsRequested.value < 1) return
-  sendingPostRequest.value = true
+// Posts, videos and credits are bought on top of the running package and
+// paid straight away; the server prices them, the page only says how many.
+const buyingAddOn = ref(false)
+async function buyAddOn(items: { posts?: number; videos?: number; credits?: number }) {
+  if (buyingAddOn.value) return
+  buyingAddOn.value = true
+  // The dialog closes first: its focus trap would keep Paddle's frame from
+  // taking the keyboard.
   postRequestOpen.value = false
-  try {
-    await $fetch('/api/billing/package-request', { method: 'POST', body: { postsRequested: postsRequested.value, videosRequested: 0 } })
-    showSuccess(t('billing.postRequestSent'))
-  } catch (error) {
-    showError((error as { data?: { message?: string } }).data?.message || t('billing.postRequestFailed'))
-  } finally { sendingPostRequest.value = false }
-}
-async function sendVideoRequest() {
-  if (sendingVideoRequest.value || videosRequested.value < 1) return
-  sendingVideoRequest.value = true
   videoRequestOpen.value = false
-  try {
-    await $fetch('/api/billing/package-request', { method: 'POST', body: { postsRequested: 0, creditsRequested: 0, videosRequested: videosRequested.value } })
-    showSuccess(t('billing.videoRequestSent'))
-  } catch (error) {
-    showError((error as { data?: { message?: string } }).data?.message || t('billing.videoRequestFailed'))
-  } finally { sendingVideoRequest.value = false }
-}
-async function sendCreditRequest() {
-  if (sendingCreditRequest.value || creditsRequested.value < 1) return
-  sendingCreditRequest.value = true
   creditRequestOpen.value = false
   try {
-    await $fetch('/api/billing/package-request', {
-      method: 'POST',
-      body: {
-        postsRequested: 0,
-        creditsRequested: creditsRequested.value,
-        ...(creditMessage.value.trim() ? { message: creditMessage.value.trim() } : {}),
-      },
-    })
-    creditMessage.value = ''
-    showSuccess(t('billing.creditRequestSent'))
+    const [{ transactionId }] = await Promise.all([
+      $fetch<{ transactionId: string }>('/api/billing/addon-payment', { method: 'POST', body: items }),
+      loadPaddle(),
+    ])
+    if (!paddleReady.value || !window.Paddle) throw new Error('PADDLE_CHECKOUT_UNAVAILABLE')
+    checkoutKind = 'addon'
+    window.Paddle.Checkout.open({ transactionId, settings: { showAddDiscounts: true } })
   } catch (error) {
-    showError(
-      (error as { data?: { message?: string } }).data?.message || t('billing.creditRequestFailed'),
-    )
+    const data = (error as { data?: { data?: { code?: string }; code?: string; message?: string } }).data
+    const code = data?.data?.code || data?.code
+    showError(code === 'PADDLE_NOT_CONFIGURED'
+      ? t('billing.paymentNotConfigured')
+      : code === 'PAYMENT_BELOW_MINIMUM' || code === 'ACTIVE_PACKAGE_REQUIRED'
+        ? (data?.message || t('billing.paymentFailed'))
+        : t('billing.paymentFailed'))
   } finally {
-    sendingCreditRequest.value = false
+    buyingAddOn.value = false
+  }
+}
+// A package of its own, bought at the platform rates without an offer.
+async function buyPackage(value: { posts: number; videos: number; autoRenew: boolean }) {
+  if (buyingAddOn.value) return
+  buyingAddOn.value = true
+  requestOpen.value = false
+  try {
+    const [{ transactionId }] = await Promise.all([
+      $fetch<{ transactionId: string }>('/api/billing/package-purchase', { method: 'POST', body: value }),
+      loadPaddle(),
+    ])
+    if (!paddleReady.value || !window.Paddle) throw new Error('PADDLE_CHECKOUT_UNAVAILABLE')
+    checkoutKind = 'addon'
+    window.Paddle.Checkout.open({ transactionId, settings: { showAddDiscounts: true } })
+  } catch (error) {
+    const data = (error as { data?: { data?: { code?: string }; code?: string; message?: string } }).data
+    const code = data?.data?.code || data?.code
+    showError(code === 'PADDLE_NOT_CONFIGURED'
+      ? t('billing.paymentNotConfigured')
+      : code === 'PAYMENT_BELOW_MINIMUM' || code === 'PACKAGE_ACTIVE_EXISTS'
+        ? (data?.message || t('billing.paymentFailed'))
+        : t('billing.paymentFailed'))
+  } finally {
+    buyingAddOn.value = false
+  }
+}
+const sendPostRequest = () => buyAddOn({ posts: postsRequested.value })
+const sendVideoRequest = () => buyAddOn({ videos: videosRequested.value })
+const sendCreditRequest = () => buyAddOn({ credits: creditsRequested.value })
+
+// Monthly renewal: offered on a package of its own, never on an add-on, and
+// only when the customer ticks it.
+const autoRenewChoice = ref(false)
+const renewalOffered = computed(() => !!packageProposal.value && !customPackage.value && packageProposal.value.postsIncluded > 0)
+const renewsAtCheckout = computed(() => renewalOffered.value && autoRenewChoice.value)
+watch(renewsAtCheckout, () => {
+  preparedProposalId.value = null
+  preparedTransactionId.value = null
+})
+const changingAutoRenew = ref(false)
+async function changeAutoRenew(enabled: boolean) {
+  if (changingAutoRenew.value) return
+  changingAutoRenew.value = true
+  try {
+    await $fetch('/api/billing/auto-renew', { method: 'POST', body: { enabled } })
+    await refreshBilling()
+    showSuccess(enabled
+      ? t('billing.autoRenewEnabled')
+      : t('billing.autoRenewDisabled', { date: customPackage.value ? formatPeriodDate(customPackage.value.endsAt) : '' }))
+  } catch {
+    showError(t('billing.autoRenewFailed'))
+  } finally {
+    changingAutoRenew.value = false
   }
 }
 
@@ -337,6 +373,7 @@ async function payForProposal() {
       ])
       await offerClosed
       if (!paddleReady.value || !window.Paddle) throw new Error('PADDLE_CHECKOUT_UNAVAILABLE')
+      checkoutKind = 'proposal'
       window.Paddle.Checkout.open({ transactionId, settings: { showAddDiscounts: true } })
   } catch (error) {
     const data = (error as { data?: { data?: { code?: string }; code?: string } }).data
@@ -355,7 +392,7 @@ async function prepareProposalPayment() {
   if (prepareProposalPromise) return prepareProposalPromise
   prepareProposalPromise = $fetch<{ transactionId: string }>('/api/billing/package-payment', {
     method: 'POST',
-    body: { packageId: proposal.id },
+    body: { packageId: proposal.id, autoRenew: renewsAtCheckout.value },
   }).then((result) => {
     preparedProposalId.value = proposal.id
     preparedTransactionId.value = result.transactionId
@@ -435,6 +472,13 @@ async function declineProposal() {
             </div>
             <p class="text-muted">{{ proposalSummary }}</p>
           </div>
+          <div v-if="renewalOffered" class="rounded-lg border border-default p-3">
+            <UCheckbox
+              v-model="autoRenewChoice"
+              :label="t('billing.autoRenewLabel')"
+              :description="t('billing.autoRenewConsent', { price: formatMoney(packageProposal.price) })"
+            />
+          </div>
         </div>
       </template>
       <template #footer>
@@ -464,6 +508,16 @@ async function declineProposal() {
               {{ t('billing.customPackagePeriod', { start: formatPeriodDate(customPackage.startsAt), end: formatPeriodDate(customPackage.endsAt) }) }}
             </p>
             <p v-else class="text-sm text-muted">{{ t('request.appBody') }}</p>
+            <USwitch
+              v-if="customPackage?.renewable"
+              class="pt-1"
+              :model-value="customPackage.autoRenew"
+              :loading="changingAutoRenew"
+              :disabled="changingAutoRenew"
+              :label="t('billing.autoRenewToggle')"
+              :description="customPackage.autoRenew ? t('billing.autoRenewOn') : t('billing.autoRenewOff')"
+              @update:model-value="changeAutoRenew"
+            />
             <span v-if="customPackage" class="sr-only" data-testid="custom-package-days-remaining">{{ t('billing.customPackageDaysRemaining', { count: customPackage.remainingDays }) }}</span>
           </div>
         </div>
@@ -475,7 +529,7 @@ async function declineProposal() {
           <UButton
             v-if="!customPackage"
             trailing-icon="i-lucide-arrow-right"
-            :label="t('request.appCta')"
+            :label="t('billing.buyPackageNow')"
             class="ml-auto justify-center whitespace-nowrap sm:ml-0"
             @click="requestOpen = true"
           />
@@ -493,7 +547,10 @@ async function declineProposal() {
                 contact-known
                 :currency="(billing?.currency === 'EUR' ? 'EUR' : 'CHF')"
                 :exchange-rate="billing?.exchangeRate || 1"
+                :buyable="!customPackage"
+                :buying="buyingAddOn"
                 @sent="requestOpen = false"
+                @buy="buyPackage"
               />
             </template>
           </UModal>
@@ -527,7 +584,7 @@ async function declineProposal() {
         <UButton
           variant="outline"
           icon="i-lucide-image"
-          :label="t('billing.requestPosts')"
+          :label="t('billing.buyPosts')"
           class="mt-auto w-full justify-center"
           @click="postRequestOpen = true"
         />
@@ -545,7 +602,7 @@ async function declineProposal() {
         <UButton
           variant="outline"
           icon="i-lucide-clapperboard"
-          :label="t('billing.requestVideos')"
+          :label="t('billing.buyVideos')"
           class="mt-auto w-full justify-center"
           @click="videoRequestOpen = true"
         />
@@ -574,47 +631,45 @@ async function declineProposal() {
       v-if="postRequestOpen"
       v-model:open="postRequestOpen"
       v-model:amount="postsRequested"
-      :title="t('billing.requestPostsTitle')"
-      :description="t('billing.requestPostsDescription')"
+      :title="t('billing.buyPostsTitle')"
+      :description="t('billing.buyPostsDescription')"
       icon="i-lucide-image"
       :label="t('billing.posts')"
       :unit-price="postPrice"
-      :submit-label="t('billing.requestPostsSubmit')"
+      :submit-label="t('billing.payNow')"
       :format-money="formatMoney"
-      :loading="sendingPostRequest"
+      :loading="buyingAddOn"
       @submit="sendPostRequest"
     />
     <BillingAddOnModal
       v-if="videoRequestOpen"
       v-model:open="videoRequestOpen"
       v-model:amount="videosRequested"
-      :title="t('billing.requestVideosTitle')"
-      :description="t('billing.requestVideosDescription')"
+      :title="t('billing.buyVideosTitle')"
+      :description="t('billing.buyVideosDescription')"
       icon="i-lucide-clapperboard"
       :label="t('billing.videoQuantity')"
       :unit-price="videoPrice"
-      :submit-label="t('billing.requestVideosSubmit')"
+      :submit-label="t('billing.payNow')"
       :format-money="formatMoney"
-      :loading="sendingVideoRequest"
+      :loading="buyingAddOn"
       @submit="sendVideoRequest"
     />
     <BillingAddOnModal
       v-if="creditRequestOpen"
       v-model:open="creditRequestOpen"
       v-model:amount="creditsRequested"
-      v-model:message="creditMessage"
-      :title="t('billing.buyCreditsTitle')"
+      :title="t('billing.buyCreditsNowTitle')"
       one-off
       :description="t('billing.buyCreditsDescription')"
       icon="i-lucide-coins"
       :label="t('billing.buyCreditsAmount')"
       :unit-price="creditPrice"
       :max="1000000"
-      :submit-label="t('billing.buyCreditsSubmit')"
+      :submit-label="t('billing.payNow')"
       :format-money="formatMoney"
-      :loading="sendingCreditRequest"
-      with-message
-      :note="t('billing.buyCreditsNote')"
+      :loading="buyingAddOn"
+      :note="t('billing.buyCreditsPaidNote')"
       @submit="sendCreditRequest"
     />
   </DashboardPage>
