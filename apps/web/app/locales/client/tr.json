@@ -2554,5 +2554,6 @@
   "billing.customerPortalFailed": "Ödeme portalı açılamadı. Tekrar dene.",
   "billing.packageActivatedPlan": "Paketin aktif. İlk haftanın gönderilerini oluştur.",
   "billing.subscriptionEnded": "Bu abonelik iptal edildi ve artık yenilenemez. Bu dönem bittiğinde yeni bir paket satın al.",
-  "server.SUBSCRIPTION_ENDED": "Bu abonelik iptal edildi ve artık yenilenemez. Bu dönem bittiğinde yeni bir paket satın al."
+  "server.SUBSCRIPTION_ENDED": "Bu abonelik iptal edildi ve artık yenilenemez. Bu dönem bittiğinde yeni bir paket satın al.",
+  "server.FUNNEL_LOAD_FAILED": "Huni yüklenemedi."
 }

@@ -2554,5 +2554,6 @@
   "billing.customerPortalFailed": "Das Zahlungsportal konnte nicht geöffnet werden. Versuche es erneut.",
   "billing.packageActivatedPlan": "Dein Paket ist aktiv. Erstelle die Beiträge deiner ersten Woche.",
   "billing.subscriptionEnded": "Dieses Abo wurde gekündigt und kann nicht mehr verlängert werden. Kaufe nach Ablauf dieses Zeitraums ein neues Paket.",
-  "server.SUBSCRIPTION_ENDED": "Dieses Abo wurde gekündigt und kann nicht mehr verlängert werden. Kaufe nach Ablauf dieses Zeitraums ein neues Paket."
+  "server.SUBSCRIPTION_ENDED": "Dieses Abo wurde gekündigt und kann nicht mehr verlängert werden. Kaufe nach Ablauf dieses Zeitraums ein neues Paket.",
+  "server.FUNNEL_LOAD_FAILED": "Der Funnel konnte nicht geladen werden."
 }

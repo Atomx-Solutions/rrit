@@ -2554,5 +2554,6 @@
   "billing.customerPortalFailed": "The payment portal could not be opened. Try again.",
   "billing.packageActivatedPlan": "Your package is active. Create your first week of posts.",
   "billing.subscriptionEnded": "This subscription was canceled and can no longer renew. Buy a new package when this period ends.",
-  "server.SUBSCRIPTION_ENDED": "This subscription was canceled and can no longer renew. Buy a new package when this period ends."
+  "server.SUBSCRIPTION_ENDED": "This subscription was canceled and can no longer renew. Buy a new package when this period ends.",
+  "server.FUNNEL_LOAD_FAILED": "The funnel did not load."
 }

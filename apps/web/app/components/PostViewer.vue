@@ -111,6 +111,8 @@ async function downloadViewerPost() {
     if (!response.ok) throw new Error('download failed')
     const blob = await response.blob()
     saveFile(blob, viewerPost.value.title || 'framic-post', isVideo ? 'video/mp4' : 'image/jpeg')
+    // Counted for the admin funnel; the file is already saved, so a failure here is ignored.
+    void $fetch(`/api/posts/${encodeURIComponent(viewerPost.value.id)}/downloaded`, { method: 'POST', body: {} }).catch(() => {})
   } finally {
     downloading.value = false
   }

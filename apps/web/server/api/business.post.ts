@@ -6,6 +6,7 @@ import { ianaTimezoneSchema } from '../../shared/schemas/brand'
 import { recordAuditEvent, transitionMetadata } from '../utils/audit'
 import { setTenantContext, setUserContext } from '../utils/database'
 import { getBrandForBusiness } from '../utils/brands'
+import { recordAcquisition } from '../utils/acquisition'
 const schema = z.object({
   name: z.string().trim().min(2).max(120),
   city: z.string().trim().min(2).max(120),
@@ -128,6 +129,7 @@ export default defineEventHandler(async (event) => {
        ON CONFLICT (organization_id, user_id) DO NOTHING`,
       [id, user.id],
     )
+    await recordAcquisition(client, event, id)
     const initialBrand = await client.query<{ id: string }>(
       `INSERT INTO brands (organization_id, slug, name, profile, timezone, locale, category)
        VALUES ($1, $2, $3, $4, $5, $6, $7)

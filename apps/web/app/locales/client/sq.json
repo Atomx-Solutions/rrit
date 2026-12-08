@@ -2554,5 +2554,6 @@
   "billing.customerPortalFailed": "Portali i pagesave nuk u hap. Provo përsëri.",
   "billing.packageActivatedPlan": "Paketa u aktivizua. Krijo postimet e javës së parë.",
   "billing.subscriptionEnded": "Ky abonim është anuluar dhe nuk mund të rinovohet. Bli një paketë të re kur të mbarojë kjo periudhë.",
-  "server.SUBSCRIPTION_ENDED": "Ky abonim është anuluar dhe nuk mund të rinovohet. Bli një paketë të re kur të mbarojë kjo periudhë."
+  "server.SUBSCRIPTION_ENDED": "Ky abonim është anuluar dhe nuk mund të rinovohet. Bli një paketë të re kur të mbarojë kjo periudhë.",
+  "server.FUNNEL_LOAD_FAILED": "Funnel-i nuk u ngarkua."
 }

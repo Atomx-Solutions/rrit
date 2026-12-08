@@ -2554,5 +2554,6 @@
   "billing.customerPortalFailed": "Le portail de paiement n'a pas pu s'ouvrir. Réessaie.",
   "billing.packageActivatedPlan": "Ton forfait est actif. Crée les publications de ta première semaine.",
   "billing.subscriptionEnded": "Cet abonnement a été annulé et ne peut plus être renouvelé. Achète un nouveau forfait à la fin de cette période.",
-  "server.SUBSCRIPTION_ENDED": "Cet abonnement a été annulé et ne peut plus être renouvelé. Achète un nouveau forfait à la fin de cette période."
+  "server.SUBSCRIPTION_ENDED": "Cet abonnement a été annulé et ne peut plus être renouvelé. Achète un nouveau forfait à la fin de cette période.",
+  "server.FUNNEL_LOAD_FAILED": "Le funnel n’a pas pu être chargé."
 }
