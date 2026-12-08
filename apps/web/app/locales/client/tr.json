@@ -2549,5 +2549,21 @@
   "creative.creditNoticeTitle": "Bu kredi harcar",
   "creative.creditNoticeBody": "Yapay zekâ ile iyileştirme bakiyenden kredi harcar.",
   "creative.creditNoticeCancel": "İptal",
-  "creative.creditNoticeContinue": "Devam et"
+  "creative.creditNoticeContinue": "Devam et",
+  "firstPost.title": "İlk gönderini oluştur",
+  "firstPost.description": "Bir isim, bir teklif ve bir fotoğraf. Gerisini sonra doldurabilirsin.",
+  "firstPost.name": "İşletme adı",
+  "firstPost.namePlaceholder": "ör. Framic Caffe",
+  "firstPost.offer": "Teklif veya ürün",
+  "firstPost.offerHint": "Bu gönderide müşterilerine ne göstermek istiyorsun.",
+  "firstPost.offerPlaceholder": "ör. 3 CHF'ye kahve + kurabiye",
+  "firstPost.photo": "Fotoğraf",
+  "firstPost.create": "Gönderiyi oluştur",
+  "firstPost.free": "İlk gönderin ücretsiz. Instagram veya Facebook bağlaman gerekmez.",
+  "firstPost.fullSetup": "Bunun yerine tüm profili doldur",
+  "firstPost.phase.photo": "Fotoğraf hazırlanıyor…",
+  "firstPost.phase.business": "İşletme oluşturuluyor…",
+  "firstPost.phase.caption": "Metin yazılıyor…",
+  "firstPost.phase.post": "Gönderi oluşturuluyor…",
+  "firstPost.photoInstruction": "Bu fotoğrafı şu konudaki bir sosyal medya gönderisi için hazırla: {{offer}}. Işığı, renkleri ve kadrajı iyileştir; ürünü gerçek tut."
 }

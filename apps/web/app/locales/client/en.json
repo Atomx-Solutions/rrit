@@ -2549,5 +2549,21 @@
   "creative.creditNoticeTitle": "This uses credits",
   "creative.creditNoticeBody": "Improving with AI uses credits from your balance.",
   "creative.creditNoticeCancel": "Cancel",
-  "creative.creditNoticeContinue": "Continue"
+  "creative.creditNoticeContinue": "Continue",
+  "firstPost.title": "Create your first post",
+  "firstPost.description": "A name, one offer and one photo. You can fill in the rest later.",
+  "firstPost.name": "Business name",
+  "firstPost.namePlaceholder": "e.g. Framic Caffe",
+  "firstPost.offer": "Offer or product",
+  "firstPost.offerHint": "What you want to show customers in this post.",
+  "firstPost.offerPlaceholder": "e.g. Coffee + cookie for €3",
+  "firstPost.photo": "Photo",
+  "firstPost.create": "Create post",
+  "firstPost.free": "Your first post is free. No need to connect Instagram or Facebook.",
+  "firstPost.fullSetup": "Fill in the full profile instead",
+  "firstPost.phase.photo": "Preparing the photo…",
+  "firstPost.phase.business": "Creating your business…",
+  "firstPost.phase.caption": "Writing the caption…",
+  "firstPost.phase.post": "Creating the post…",
+  "firstPost.photoInstruction": "Make this photo ready for a social media post about: {{offer}}. Improve light, colour and framing; keep the product real."
 }

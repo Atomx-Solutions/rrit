@@ -2549,5 +2549,21 @@
   "creative.creditNoticeTitle": "Cela utilise des crédits",
   "creative.creditNoticeBody": "L'amélioration par IA utilise des crédits de ton solde.",
   "creative.creditNoticeCancel": "Annuler",
-  "creative.creditNoticeContinue": "Continuer"
+  "creative.creditNoticeContinue": "Continuer",
+  "firstPost.title": "Crée ta première publication",
+  "firstPost.description": "Un nom, une offre et une photo. Tu pourras compléter le reste plus tard.",
+  "firstPost.name": "Nom de l'entreprise",
+  "firstPost.namePlaceholder": "p. ex. Framic Caffe",
+  "firstPost.offer": "Offre ou produit",
+  "firstPost.offerHint": "Ce que tu veux montrer aux clients dans cette publication.",
+  "firstPost.offerPlaceholder": "p. ex. Café + biscuit pour 3 CHF",
+  "firstPost.photo": "Photo",
+  "firstPost.create": "Créer la publication",
+  "firstPost.free": "Ta première publication est gratuite. Inutile de connecter Instagram ou Facebook.",
+  "firstPost.fullSetup": "Remplir plutôt le profil complet",
+  "firstPost.phase.photo": "Préparation de la photo…",
+  "firstPost.phase.business": "Création de l'entreprise…",
+  "firstPost.phase.caption": "Rédaction du texte…",
+  "firstPost.phase.post": "Création de la publication…",
+  "firstPost.photoInstruction": "Prépare cette photo pour une publication sur les réseaux sociaux à propos de : {{offer}}. Améliore la lumière, les couleurs et le cadrage ; garde le produit réel."
 }
