@@ -6,14 +6,12 @@ import { ianaTimezoneSchema } from '../../shared/schemas/brand'
 import { recordAuditEvent, transitionMetadata } from '../utils/audit'
 import { setTenantContext, setUserContext } from '../utils/database'
 import { getBrandForBusiness } from '../utils/brands'
-// Only the name is needed to start: the first-post path asks for nothing more,
-// and the full onboarding requires the rest on its own screen before it sends.
 const schema = z.object({
   name: z.string().trim().min(2).max(120),
-  city: z.string().trim().max(120).default(''),
-  industry: z.string().max(200).default(''),
-  description: z.string().trim().max(2000).default(''),
-  voice: z.string().max(1000).default(''),
+  city: z.string().trim().min(2).max(120),
+  industry: z.string().max(200),
+  description: z.string().trim().min(10).max(2000),
+  voice: z.string().max(1000),
   audience: z.string().max(1000).default(''),
   goals: z.array(z.string().trim().min(2).max(120)).max(10).default([]),
   facts: z

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { photoAssetFromFile, PhotoAssetError } from '~/utils/photo-asset'
+import type { Asset } from '~~/shared/schemas/workspace'
 const { data, commit, notify } = useWorkspace()
 const { t } = useI18n()
 const emit = defineEmits<{ uploaded: [url: string] }>()
@@ -15,7 +15,31 @@ async function upload(value: File | null | undefined) {
   error.value = ''
   busy.value = true
   try {
-    const asset = await photoAssetFromFile(value)
+    if (
+      !['image/jpeg', 'image/png', 'image/webp'].includes(value.type) ||
+      value.size > 5 * 1024 * 1024
+    )
+      throw new Error(t('photo.invalidType'))
+    const bitmap = await createImageBitmap(value)
+    if (bitmap.width < 100 || bitmap.height < 100) {
+      bitmap.close()
+      throw new Error(t('photo.tooSmall'))
+    }
+    const scale = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(bitmap.width * scale)
+    canvas.height = Math.round(bitmap.height * scale)
+    canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    bitmap.close()
+    const asset: Asset = {
+      id: crypto.randomUUID(),
+      name: value.name,
+      url: canvas.toDataURL('image/jpeg', 0.8),
+      tags: [],
+      rights: true,
+      kind: 'photo',
+      size: value.size,
+    }
     if (
       !(await commit((d) => {
         d.assets.unshift(asset)
@@ -28,7 +52,7 @@ async function upload(value: File | null | undefined) {
     notify(t('photo.added'))
     open.value = false
   } catch (problem) {
-    error.value = problem instanceof PhotoAssetError ? t(problem.message) : t('photo.uploadError')
+    error.value = problem instanceof Error ? problem.message : t('photo.uploadError')
   } finally {
     busy.value = false
   }

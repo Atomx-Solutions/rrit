@@ -2549,21 +2549,5 @@
   "creative.creditNoticeTitle": "Questo usa crediti",
   "creative.creditNoticeBody": "Il miglioramento con l'IA usa crediti dal tuo saldo.",
   "creative.creditNoticeCancel": "Annulla",
-  "creative.creditNoticeContinue": "Continua",
-  "firstPost.title": "Crea il tuo primo post",
-  "firstPost.description": "Un nome, un'offerta e una foto. Il resto puoi completarlo dopo.",
-  "firstPost.name": "Nome dell'attività",
-  "firstPost.namePlaceholder": "es. Framic Caffe",
-  "firstPost.offer": "Offerta o prodotto",
-  "firstPost.offerHint": "Cosa vuoi mostrare ai clienti in questo post.",
-  "firstPost.offerPlaceholder": "es. Caffè + biscotto a 3 CHF",
-  "firstPost.photo": "Foto",
-  "firstPost.create": "Crea il post",
-  "firstPost.free": "Il primo post è gratuito. Non serve collegare Instagram o Facebook.",
-  "firstPost.fullSetup": "Compila invece il profilo completo",
-  "firstPost.phase.photo": "Preparo la foto…",
-  "firstPost.phase.business": "Creo l'attività…",
-  "firstPost.phase.caption": "Scrivo il testo…",
-  "firstPost.phase.post": "Creo il post…",
-  "firstPost.photoInstruction": "Prepara questa foto per un post sui social su: {{offer}}. Migliora luce, colori e inquadratura; mantieni il prodotto reale."
+  "creative.creditNoticeContinue": "Continua"
 }

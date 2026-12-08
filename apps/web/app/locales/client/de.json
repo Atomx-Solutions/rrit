@@ -2549,21 +2549,5 @@
   "creative.creditNoticeTitle": "Das verbraucht Credits",
   "creative.creditNoticeBody": "Die Verbesserung mit KI verbraucht Credits aus deinem Guthaben.",
   "creative.creditNoticeCancel": "Abbrechen",
-  "creative.creditNoticeContinue": "Weiter",
-  "firstPost.title": "Erstelle deinen ersten Beitrag",
-  "firstPost.description": "Ein Name, ein Angebot und ein Foto. Den Rest kannst du später ergänzen.",
-  "firstPost.name": "Name des Unternehmens",
-  "firstPost.namePlaceholder": "z. B. Framic Caffe",
-  "firstPost.offer": "Angebot oder Produkt",
-  "firstPost.offerHint": "Was du deinen Kunden in diesem Beitrag zeigen willst.",
-  "firstPost.offerPlaceholder": "z. B. Kaffee + Keks für 3 CHF",
-  "firstPost.photo": "Foto",
-  "firstPost.create": "Beitrag erstellen",
-  "firstPost.free": "Dein erster Beitrag ist kostenlos. Du musst Instagram oder Facebook nicht verbinden.",
-  "firstPost.fullSetup": "Stattdessen das ganze Profil ausfüllen",
-  "firstPost.phase.photo": "Foto wird vorbereitet…",
-  "firstPost.phase.business": "Unternehmen wird erstellt…",
-  "firstPost.phase.caption": "Text wird geschrieben…",
-  "firstPost.phase.post": "Beitrag wird erstellt…",
-  "firstPost.photoInstruction": "Mach dieses Foto bereit für einen Social-Media-Beitrag über: {{offer}}. Verbessere Licht, Farben und Bildausschnitt; das Produkt bleibt echt."
+  "creative.creditNoticeContinue": "Weiter"
 }

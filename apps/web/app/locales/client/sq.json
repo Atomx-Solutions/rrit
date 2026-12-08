@@ -2549,21 +2549,5 @@
   "creative.creditNoticeTitle": "Kjo harxhon kredi",
   "creative.creditNoticeBody": "Përmirësimi me AI harxhon kredi nga balanca jote.",
   "creative.creditNoticeCancel": "Anulo",
-  "creative.creditNoticeContinue": "Vazhdo",
-  "firstPost.title": "Krijo postimin tënd të parë",
-  "firstPost.description": "Emri, një ofertë dhe një foto. Pjesën tjetër mund ta plotësosh më vonë.",
-  "firstPost.name": "Emri i biznesit",
-  "firstPost.namePlaceholder": "p.sh. Framic Caffe",
-  "firstPost.offer": "Oferta ose produkti",
-  "firstPost.offerHint": "Çfarë do t'u tregosh klientëve në këtë postim.",
-  "firstPost.offerPlaceholder": "p.sh. Kafe + biskotë për 3 €",
-  "firstPost.photo": "Fotografia",
-  "firstPost.create": "Krijo postimin",
-  "firstPost.free": "Postimi i parë është falas. Nuk duhet të lidhësh Instagram ose Facebook.",
-  "firstPost.fullSetup": "Plotëso profilin e plotë në vend të kësaj",
-  "firstPost.phase.photo": "Po përgatis foton…",
-  "firstPost.phase.business": "Po krijoj biznesin…",
-  "firstPost.phase.caption": "Po shkruaj tekstin…",
-  "firstPost.phase.post": "Po krijoj postimin…",
-  "firstPost.photoInstruction": "Bëje këtë foto gati për një postim në rrjete sociale për: {{offer}}. Përmirëso dritën, ngjyrat dhe kuadrin; mbaje produktin real."
+  "creative.creditNoticeContinue": "Vazhdo"
 }
