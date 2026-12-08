@@ -21,7 +21,7 @@ useSeoMeta({
           <p>{{ t('landing.packageRhythm') }}</p>
         </div>
         <UCard class="w-full max-w-md">
-          <LandingPackageRequest :show-summary="false" />
+          <LandingPackageRequest />
         </UCard>
       </UContainer>
     </section>

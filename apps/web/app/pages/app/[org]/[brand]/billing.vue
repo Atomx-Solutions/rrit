@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { DEFAULT_PACKAGE_REQUEST } from '~~/shared/utils/package-defaults'
+import { clearPendingPurchase, readPendingPurchase } from '~/utils/pending-purchase'
+import { monthlyPlannerPath } from '~/utils/creation-route'
 
 definePageMeta({ layout: 'dashboard', middleware: 'workspace' })
 
 const { t } = useI18n()
 const runtimeConfig = useRuntimeConfig()
+const { base: workspaceBase } = useWorkspace()
 type PaddleEvent = { name?: string }
-type PaddleApi = { Initialize: (options: { token: string; eventCallback?: (event: PaddleEvent) => void }) => void; Environment: { set: (environment: 'sandbox' | 'production') => void }; Checkout: { open: (options: { transactionId: string; settings?: { showAddDiscounts: boolean } }) => void } }
+type PaddleApi = { Initialize: (options: { token: string; eventCallback?: (event: PaddleEvent) => void }) => void; Environment: { set: (environment: 'sandbox' | 'production') => void }; Checkout: { open: (options: { transactionId: string; settings?: { showAddDiscounts: boolean } }) => void; close: () => void } }
 declare global { interface Window { Paddle?: PaddleApi } }
 const paddleReady = ref(false)
 function initializePaddle() {
@@ -23,12 +26,13 @@ function initializePaddle() {
         // An add-on bought here has no offer to hide.
         if (checkoutKind === 'proposal') paidProposalId.value = packageProposal.value?.id ?? null
         void refreshAfterPayment()
+        if (checkoutKind === 'package') void openPlannerOnceActive()
       }
     },
   })
   paddleReady.value = true
 }
-let checkoutKind: 'proposal' | 'addon' = 'proposal'
+let checkoutKind: 'proposal' | 'addon' | 'package' = 'proposal'
 let paddleLoadPromise: Promise<void> | undefined
 function loadPaddle() {
   if (paddleReady.value) return Promise.resolve()
@@ -63,6 +67,10 @@ const { data: billing, refresh: refreshBilling } = billingRequest
 const { data: platformPricing } = await useFetch<{ videoPriceCents: number; postPriceCents: number }>('/api/package-requests', { lazy: true, key: 'package-pricing' })
 
 const requestOpen = ref(false)
+// The package a new customer picks; a choice made on the public site before
+// signing up arrives here and opens the purchase straight away.
+const packagePosts = ref(DEFAULT_PACKAGE_REQUEST.posts)
+const packageVideos = ref(DEFAULT_PACKAGE_REQUEST.videos)
 const postRequestOpen = ref(false)
 const postsRequested = ref(DEFAULT_PACKAGE_REQUEST.posts)
 const videoRequestOpen = ref(false)
@@ -77,10 +85,19 @@ function openRequested(request: unknown) {
   // a click outside the dialog and close it again.
   setTimeout(() => {
     if (request === 'credits') creditRequestOpen.value = true
-    if (request === 'package') requestOpen.value = true
+    if (request === 'package' && !billing.value?.customPackage) requestOpen.value = true
   }, 0)
 }
 onMounted(() => {
+  const chosen = readPendingPurchase()
+  clearPendingPurchase()
+  // What was chosen on the public site opens here with its amounts, so the
+  // customer only picks monthly or one month before Paddle opens.
+  if (chosen && !billing.value?.customPackage) {
+    packagePosts.value = chosen.posts
+    packageVideos.value = chosen.videos
+    openRequested('package')
+  }
   openRequested(pendingRequest.value?.request ?? route.query.request)
   pendingRequest.value = null
   // The request is a one-time instruction: drop it from the address so a
@@ -213,7 +230,8 @@ async function buyPackage(value: { posts: number; videos: number; autoRenew: boo
       loadPaddle(),
     ])
     if (!paddleReady.value || !window.Paddle) throw new Error('PADDLE_CHECKOUT_UNAVAILABLE')
-    checkoutKind = 'addon'
+    checkoutKind = 'package'
+    packageBeforeCheckout = packageIdentity()
     window.Paddle.Checkout.open({ transactionId, settings: { showAddDiscounts: true } })
   } catch (error) {
     const data = (error as { data?: { data?: { code?: string }; code?: string; message?: string } }).data
@@ -240,6 +258,55 @@ watch(renewsAtCheckout, () => {
   preparedProposalId.value = null
   preparedTransactionId.value = null
 })
+// A monthly charge Paddle could not take: Paddle's own page changes the card,
+// then Paddle retries it.
+const openingPaymentUpdate = ref(false)
+// A package bought here is put to work at once: once Paddle's confirmation
+// has activated it, the customer is taken to the planner to make the first
+// week's posts. Until then the page stays as it is; a webhook slower than
+// the wait leaves the customer on billing, where the package then appears.
+let packageBeforeCheckout: string | null = null
+function packageIdentity() {
+  const current = customPackage.value
+  return current ? `${current.name}:${current.startsAt}` : null
+}
+async function openPlannerOnceActive() {
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    if (!pageActive.value) return
+    await refreshLiveProposal()
+    const current = packageIdentity()
+    if (current && current !== packageBeforeCheckout) {
+      window.Paddle?.Checkout.close()
+      showSuccess(t('billing.packageActivatedPlan'))
+      await navigateTo(monthlyPlannerPath(workspaceBase.value))
+      return
+    }
+  }
+}
+const openingPortal = ref(false)
+async function openCustomerPortal() {
+  if (openingPortal.value) return
+  openingPortal.value = true
+  try {
+    const { url } = await $fetch<{ url: string }>('/api/billing/customer-portal', { method: 'POST', body: {} })
+    window.location.assign(url)
+  } catch {
+    showError(t('billing.customerPortalFailed'))
+    openingPortal.value = false
+  }
+}
+async function openPaymentUpdate() {
+  if (openingPaymentUpdate.value) return
+  openingPaymentUpdate.value = true
+  try {
+    const { url } = await $fetch<{ url: string }>('/api/billing/update-payment-method', { method: 'POST', body: {} })
+    window.location.assign(url)
+  } catch {
+    showError(t('billing.paymentUpdateFailed'))
+    openingPaymentUpdate.value = false
+  }
+}
 const changingAutoRenew = ref(false)
 async function changeAutoRenew(enabled: boolean) {
   if (changingAutoRenew.value) return
@@ -250,8 +317,9 @@ async function changeAutoRenew(enabled: boolean) {
     showSuccess(enabled
       ? t('billing.autoRenewEnabled')
       : t('billing.autoRenewDisabled', { date: customPackage.value ? formatPeriodDate(customPackage.value.endsAt) : '' }))
-  } catch {
-    showError(t('billing.autoRenewFailed'))
+  } catch (error) {
+    const code = (error as { data?: { data?: { code?: string } } })?.data?.data?.code
+    showError(t(code === 'SUBSCRIPTION_ENDED' ? 'billing.subscriptionEnded' : 'billing.autoRenewFailed'))
   } finally {
     changingAutoRenew.value = false
   }
@@ -491,33 +559,44 @@ async function declineProposal() {
 
     <!-- What the business has comes first: its package, its credits and how
          much of the package is used. What it can add follows. -->
+    <!-- A failed renewal is the one thing on this page that needs action, so it
+         leads the page, full width, with the fix beside the message. -->
+    <UAlert
+      v-if="customPackage?.paymentPastDue"
+      color="error"
+      variant="soft"
+      orientation="horizontal"
+      icon="i-lucide-credit-card"
+      :title="t('billing.paymentPastDueTitle')"
+      :description="t('billing.paymentPastDueBody')"
+      :actions="[{ label: t('billing.paymentPastDueAction'), color: 'error', icon: 'i-lucide-arrow-up-right', loading: openingPaymentUpdate, onClick: openPaymentUpdate }]"
+      data-testid="custom-package-past-due"
+    />
     <UCard as="section" :ui="{ body: 'p-4 sm:p-6 space-y-5' }">
       <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div class="flex min-w-0 gap-3">
+        <div class="flex min-w-0 items-center gap-3">
           <div class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
             <UIcon name="i-lucide-package" class="size-5" />
           </div>
-          <div class="min-w-0 space-y-1">
+          <div class="min-w-0 space-y-0.5">
             <div class="flex flex-wrap items-center gap-2">
               <h2 class="text-base font-semibold">{{ customPackage ? customPackage.name : t('billing.noPackage') }}</h2>
               <UBadge v-if="customPackage" :color="customPackage.remainingDays <= 7 ? 'warning' : 'success'" variant="subtle" size="sm">
                 {{ t('billing.customPackageDaysRemaining', { count: customPackage.remainingDays }) }}
               </UBadge>
             </div>
-            <p v-if="customPackage" class="text-sm text-muted" data-testid="custom-package-end">
-              {{ t('billing.customPackagePeriod', { start: formatPeriodDate(customPackage.startsAt), end: formatPeriodDate(customPackage.endsAt) }) }}
+            <p v-if="customPackage" class="flex flex-wrap items-center gap-x-2 text-sm text-muted">
+              <span data-testid="custom-package-end">{{ formatPeriodDate(customPackage.startsAt) }} – {{ formatPeriodDate(customPackage.endsAt) }}</span>
+              <span aria-hidden="true">·</span>
+              <!-- Paddle charges a renewing package when its period ends, so the
+                   end of the period is the next charge; otherwise access ends there. -->
+              <span class="font-medium text-highlighted" data-testid="custom-package-next-date">
+                {{ customPackage.autoRenew
+                  ? t('billing.nextChargeOn', { date: formatPeriodDate(customPackage.endsAt) })
+                  : t('billing.accessEndsOn', { date: formatPeriodDate(customPackage.endsAt) }) }}
+              </span>
             </p>
-            <p v-else class="text-sm text-muted">{{ t('request.appBody') }}</p>
-            <USwitch
-              v-if="customPackage?.renewable"
-              class="pt-1"
-              :model-value="customPackage.autoRenew"
-              :loading="changingAutoRenew"
-              :disabled="changingAutoRenew"
-              :label="t('billing.autoRenewToggle')"
-              :description="customPackage.autoRenew ? t('billing.autoRenewOn') : t('billing.autoRenewOff')"
-              @update:model-value="changeAutoRenew"
-            />
+            <p v-else class="text-sm text-muted">{{ t('purchase.body') }}</p>
             <span v-if="customPackage" class="sr-only" data-testid="custom-package-days-remaining">{{ t('billing.customPackageDaysRemaining', { count: customPackage.remainingDays }) }}</span>
           </div>
         </div>
@@ -538,27 +617,50 @@ async function declineProposal() {
             v-model:open="requestOpen"
             :dismissible="false"
             :close="true"
-            :title="customPackage ? t('request.appRenewTitle') : t('request.appTitle')"
+            :title="t('purchase.title')"
           >
             <template #body>
-              <PackageRequestForm
-                endpoint="/api/billing/package-request"
-                compact
-                contact-known
+              <PackagePurchaseForm
+                v-model:posts="packagePosts"
+                v-model:videos="packageVideos"
+                signed-in
                 :currency="(billing?.currency === 'EUR' ? 'EUR' : 'CHF')"
                 :exchange-rate="billing?.exchangeRate || 1"
-                :buyable="!customPackage"
                 :buying="buyingAddOn"
-                @sent="requestOpen = false"
                 @buy="buyPackage"
               />
             </template>
           </UModal>
         </div>
       </div>
+      <!-- Renewal and Paddle's portal (cards, invoices) are the package's two
+           controls, so they share one bar under its name. -->
+      <div v-if="customPackage" class="flex flex-col gap-3 rounded-xl border border-default bg-elevated/50 p-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+        <USwitch
+          :model-value="customPackage.autoRenew"
+          :loading="changingAutoRenew"
+          :disabled="changingAutoRenew || !customPackage.renewable"
+          :label="t('billing.autoRenewToggle')"
+          :description="!customPackage.renewable
+            ? t('billing.autoRenewOneTime')
+            : customPackage.autoRenew ? t('billing.autoRenewOn') : t('billing.autoRenewOff')"
+          @update:model-value="changeAutoRenew"
+        />
+        <UButton
+          color="neutral"
+          variant="subtle"
+          icon="i-lucide-receipt-text"
+          trailing-icon="i-lucide-external-link"
+          class="justify-center"
+          :loading="openingPortal"
+          :label="t('billing.customerPortal')"
+          data-testid="billing-customer-portal"
+          @click="openCustomerPortal"
+        />
+      </div>
       <!-- Each allowance as a tile: what is used of what is included, and a
            bar that turns amber when it runs low and red when it is used up. -->
-      <div v-if="usage" class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div v-if="usage" class="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <div v-for="item in usage.usage" :key="item.key" class="space-y-2 rounded-lg border border-default p-3">
           <p class="truncate text-xs text-muted">{{ t(usageLabels[item.key] || item.key) }}</p>
           <p class="text-lg font-semibold tabular-nums leading-none">

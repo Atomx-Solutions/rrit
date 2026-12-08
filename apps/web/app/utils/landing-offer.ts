@@ -1,7 +1,7 @@
-/** The public package journey starts with a request based on monthly posts. */
+/** The public package journey starts at the package card, where it is bought. */
 export const publicOfferCta = {
   to: '/#pricing',
-  labelKey: 'landing.requestOffer',
+  labelKey: 'billing.buyPackageNow',
 } as const
 
 /** The free-trial journey is handled through business registration. */

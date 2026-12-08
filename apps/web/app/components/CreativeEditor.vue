@@ -6,6 +6,13 @@ const emit = defineEmits<{ saved: [image: string] }>()
 const { data, initLive, notify } = useWorkspace()
 const { t } = useI18n()
 const open = ref(false)
+// Improving a photo spends credits from the package, so the customer is told
+// before the editor opens rather than finding out from the balance.
+const creditNoticeOpen = ref(false)
+function continueToEditor() {
+  creditNoticeOpen.value = false
+  open.value = true
+}
 const busy = ref(false)
 const error = ref('')
 const aiInstruction = ref('')
@@ -118,9 +125,21 @@ function retryEdit() {
     icon="i-lucide-sparkles"
     :loading="editInProgress"
     :disabled="disabled || editInProgress"
-    @click="open = true"
+    @click="creditNoticeOpen = true"
     >{{ editInProgress ? t(editStatus === 'queued' ? 'creative.queued' : 'creative.editing') : t('creative.improveWithAi') }}</UButton
   >
+  <UModal
+    v-model:open="creditNoticeOpen"
+    :title="t('creative.creditNoticeTitle')"
+    :description="t('creative.creditNoticeBody')"
+  >
+    <template #footer>
+      <div class="flex w-full justify-end gap-2">
+        <UButton color="neutral" variant="outline" :label="t('creative.creditNoticeCancel')" @click="creditNoticeOpen = false" />
+        <UButton icon="i-lucide-sparkles" :label="t('creative.creditNoticeContinue')" @click="continueToEditor" />
+      </div>
+    </template>
+  </UModal>
   <UModal
     v-model:open="open"
     :title="t('creative.title')"

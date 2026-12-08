@@ -146,6 +146,7 @@ const sections = computed<{ label?: string; icon?: string; open?: boolean; links
     icon: 'i-lucide-layers',
     open: false,
     links: [
+      { to: '/admin/funnel', label: t('admin.nav.funnel'), icon: 'i-lucide-filter' },
       { to: '/admin/ai', label: t('admin.nav.ai'), icon: 'i-lucide-cpu' },
       { to: '/admin/music', label: t('admin.nav.music'), icon: 'i-lucide-music' },
     ],

@@ -907,5 +907,19 @@
   "admin.packageState.showLess": "Show less",
   "admin.packageState.dialogTitle": "Package {{name}}",
   "admin.packageState.creditsToBalance": "Credits added to the balance",
-  "admin.packageState.creditsGranted": "+{{count}} credits"
+  "admin.packageState.creditsGranted": "+{{count}} credits",
+  "admin.nav.funnel": "Funnel",
+  "admin.funnel.title": "From ad to second payment",
+  "admin.funnel.description": "Businesses created in this period and how many reached each step.",
+  "admin.funnel.step.signups": "Signed up",
+  "admin.funnel.step.checkout": "Opened checkout",
+  "admin.funnel.step.first_payment": "First payment",
+  "admin.funnel.step.exported": "Downloaded or published",
+  "admin.funnel.step.second_payment": "Second payment",
+  "admin.funnel.bySource": "By source",
+  "admin.funnel.bySourceDescription": "Source and campaign from the first visit’s utm_source and utm_campaign.",
+  "admin.funnel.source": "Source",
+  "admin.funnel.direct": "Direct / no ad",
+  "admin.funnel.empty": "No new businesses in this period.",
+  "admin.funnel.loadFailed": "The funnel did not load. Try again."
 }

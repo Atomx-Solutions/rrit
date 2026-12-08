@@ -46,7 +46,7 @@ const language = computed({
 })
 const sections = [
   { id: 'why-framic', key: 'public.whyFramic' },
-  { id: 'pricing', key: 'landing.requestOffer' },
+  { id: 'pricing', key: 'landing.pricingNav' },
   { id: 'faq', key: 'public.faq' },
 ] as const
 const menuOpen = ref(false)

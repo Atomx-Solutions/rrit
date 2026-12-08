@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { TIMEZONE_OPTIONS } from '~~/shared/schemas/workspace'
 import { monthlyPlannerPath } from '~/utils/creation-route'
+import { readPendingPurchase } from '~/utils/pending-purchase'
 import { authClient } from '~/utils/auth-client'
 import { emptyWorkspace } from '~~/shared/utils/empty-workspace'
 
@@ -221,7 +222,8 @@ async function next() {
         })
       ) {
         clearRecovery()
-        await navigateTo(monthlyPlannerPath(base.value))
+        // A package chosen on the public site is paid for before anything else.
+        await navigateTo(readPendingPurchase() ? `${base.value}/billing` : monthlyPlannerPath(base.value))
       }
     }
   } catch (problem) {
@@ -237,7 +239,7 @@ async function finishLater() {
   busy.value = true
   try {
     if (await commit((draft) => { draft.onboardingSkipped = true }))
-      await navigateTo(`${base.value}/overview`)
+      await navigateTo(`${base.value}/${readPendingPurchase() ? 'billing' : 'overview'}`)
   } catch (problem) {
     error.value = t(
       (problem as { data?: { message?: string } }).data?.message || 'onboarding.saveError')

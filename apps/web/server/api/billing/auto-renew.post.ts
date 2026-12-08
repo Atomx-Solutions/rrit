@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { paddleEnabled, setPaddleSubscriptionRenewal } from '../../utils/paddle'
+import { paddleEnabled, paddleSubscriptionStatus, setPaddleSubscriptionRenewal } from '../../utils/paddle'
 
 // The customer turns the monthly renewal of their running package off, or
 // back on before the period they paid for ends.
@@ -25,6 +25,12 @@ export default defineEventHandler(async (event) => {
     const subscriptionId = result.rows[0]?.paddle_subscription_id
     if (!subscriptionId)
       throw createError({ statusCode: 404, message: 'server.PACKAGE_NOT_FOUND' })
+    // A subscription that already ended cannot be switched back on; the
+    // customer buys a new package once this period is over.
+    if (body.data.enabled && await paddleSubscriptionStatus(subscriptionId).catch(() => '') === 'canceled') {
+      await client.query('SELECT app.set_paddle_auto_renew($1,false)', [subscriptionId])
+      throw createError({ statusCode: 409, message: 'server.SUBSCRIPTION_ENDED', data: { code: 'SUBSCRIPTION_ENDED' } })
+    }
     try {
       await setPaddleSubscriptionRenewal(subscriptionId, body.data.enabled)
     } catch (error) {

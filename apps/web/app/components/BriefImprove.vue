@@ -27,6 +27,17 @@ const unchanged = computed(
   () => !!suggestion.value && normalized(suggestion.value.text) === normalized(props.text),
 )
 
+// Under My business improving is charged to the business's credits, so the
+// customer confirms before it runs; the free sign-up allowance asks nothing.
+const creditNoticeOpen = ref(false)
+function requestImprove() {
+  if (props.paid) creditNoticeOpen.value = true
+  else void improve()
+}
+function confirmImprove() {
+  creditNoticeOpen.value = false
+  void improve()
+}
 async function improve() {
   if (busy.value || tooShort.value || usedUp.value) return
   busy.value = true
@@ -82,12 +93,24 @@ function use() {
           icon="i-lucide-sparkles"
           :loading="busy"
           :disabled="tooShort || usedUp"
-          @click="improve"
+          @click="requestImprove"
         >
           {{ busy ? t('onboarding.improving') : t('onboarding.improveWithAi') }}
         </UButton>
       </UTooltip>
     </div>
+    <UModal
+      v-model:open="creditNoticeOpen"
+      :title="t('creative.creditNoticeTitle')"
+      :description="t('creative.creditNoticeBody')"
+    >
+      <template #footer>
+        <div class="flex w-full justify-end gap-2">
+          <UButton color="neutral" variant="outline" :label="t('creative.creditNoticeCancel')" @click="creditNoticeOpen = false" />
+          <UButton icon="i-lucide-sparkles" :label="t('creative.creditNoticeContinue')" @click="confirmImprove" />
+        </div>
+      </template>
+    </UModal>
     <Transition
       enter-active-class="transition duration-200 ease-out"
       enter-from-class="opacity-0 -translate-y-1"

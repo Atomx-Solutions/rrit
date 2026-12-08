@@ -907,5 +907,19 @@
   "admin.packageState.showLess": "Më pak",
   "admin.packageState.dialogTitle": "Paketa {{name}}",
   "admin.packageState.creditsToBalance": "Kredite që shtohen në bilanc",
-  "admin.packageState.creditsGranted": "+{{count}} kredite"
+  "admin.packageState.creditsGranted": "+{{count}} kredite",
+  "admin.nav.funnel": "Funnel",
+  "admin.funnel.title": "Nga reklama te pagesa e dytë",
+  "admin.funnel.description": "Bizneset e krijuara në këtë periudhë dhe sa prej tyre arritën çdo hap.",
+  "admin.funnel.step.signups": "U regjistruan",
+  "admin.funnel.step.checkout": "Hapën checkout-in",
+  "admin.funnel.step.first_payment": "Pagesa e parë",
+  "admin.funnel.step.exported": "Shkarkuan ose publikuan",
+  "admin.funnel.step.second_payment": "Pagesa e dytë",
+  "admin.funnel.bySource": "Sipas burimit",
+  "admin.funnel.bySourceDescription": "Burimi dhe fushata nga utm_source dhe utm_campaign e vizitës së parë.",
+  "admin.funnel.source": "Burimi",
+  "admin.funnel.direct": "Direkt / pa reklamë",
+  "admin.funnel.empty": "Asnjë biznes i ri në këtë periudhë.",
+  "admin.funnel.loadFailed": "Funnel-i nuk u ngarkua. Provo përsëri."
 }

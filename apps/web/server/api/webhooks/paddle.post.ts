@@ -99,6 +99,12 @@ export default defineEventHandler(async (event) => {
           && ['active', 'trialing', 'past_due'].includes(data.status || '')
           && data.scheduled_change?.action !== 'cancel'],
       )
+    // A charge Paddle could not take: the customer is told until it is paid.
+    if (data.id && (payload.event_type === 'subscription.updated' || payload.event_type === 'subscription.canceled'))
+      await client.query(
+        `SELECT app.set_paddle_payment_past_due($1,$2)`,
+        [data.id, payload.event_type === 'subscription.updated' && data.status === 'past_due'],
+      )
     await client.query(
       `UPDATE paddle_webhook_events SET processed_at=now() WHERE event_id=$1`,
       [payload.event_id],

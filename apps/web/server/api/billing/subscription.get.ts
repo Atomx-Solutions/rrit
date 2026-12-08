@@ -36,8 +36,9 @@ export default defineEventHandler(async (event) => {
       used_videos: number
       auto_renew: boolean
       renewable: boolean
+      payment_past_due: boolean
     }>(
-      `SELECT package.auto_renew,package.paddle_subscription_id IS NOT NULL AS renewable,package.name,package.posts_included,package.videos_included,package.price_cents,package.starts_at,package.ends_at,
+      `SELECT package.auto_renew,package.payment_past_due,package.paddle_subscription_id IS NOT NULL AS renewable,package.name,package.posts_included,package.videos_included,package.price_cents,package.starts_at,package.ends_at,
               (
                 SELECT count(*)::integer
                 FROM posts
@@ -118,6 +119,7 @@ export default defineEventHandler(async (event) => {
         // Renewal is only offered on a package paid as a monthly subscription.
         autoRenew: customPackage.renewable && customPackage.auto_renew,
         renewable: customPackage.renewable,
+        paymentPastDue: customPackage.renewable && customPackage.payment_past_due,
         postsIncluded: customPackage.posts_included,
         videosIncluded: customPackage.videos_included,
         usedVideos: customPackage.used_videos,
