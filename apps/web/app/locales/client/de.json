@@ -2549,5 +2549,10 @@
   "creative.creditNoticeTitle": "Das verbraucht Credits",
   "creative.creditNoticeBody": "Die Verbesserung mit KI verbraucht Credits aus deinem Guthaben.",
   "creative.creditNoticeCancel": "Abbrechen",
-  "creative.creditNoticeContinue": "Weiter"
+  "creative.creditNoticeContinue": "Weiter",
+  "billing.customerPortal": "Zahlungen und Rechnungen verwalten",
+  "billing.customerPortalFailed": "Das Zahlungsportal konnte nicht geöffnet werden. Versuche es erneut.",
+  "billing.packageActivatedPlan": "Dein Paket ist aktiv. Erstelle die Beiträge deiner ersten Woche.",
+  "billing.subscriptionEnded": "Dieses Abo wurde gekündigt und kann nicht mehr verlängert werden. Kaufe nach Ablauf dieses Zeitraums ein neues Paket.",
+  "server.SUBSCRIPTION_ENDED": "Dieses Abo wurde gekündigt und kann nicht mehr verlängert werden. Kaufe nach Ablauf dieses Zeitraums ein neues Paket."
 }

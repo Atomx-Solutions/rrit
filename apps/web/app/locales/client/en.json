@@ -2549,5 +2549,10 @@
   "creative.creditNoticeTitle": "This uses credits",
   "creative.creditNoticeBody": "Improving with AI uses credits from your balance.",
   "creative.creditNoticeCancel": "Cancel",
-  "creative.creditNoticeContinue": "Continue"
+  "creative.creditNoticeContinue": "Continue",
+  "billing.customerPortal": "Manage payments and invoices",
+  "billing.customerPortalFailed": "The payment portal could not be opened. Try again.",
+  "billing.packageActivatedPlan": "Your package is active. Create your first week of posts.",
+  "billing.subscriptionEnded": "This subscription was canceled and can no longer renew. Buy a new package when this period ends.",
+  "server.SUBSCRIPTION_ENDED": "This subscription was canceled and can no longer renew. Buy a new package when this period ends."
 }

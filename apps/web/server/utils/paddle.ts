@@ -210,6 +210,18 @@ export async function setPaddleSubscriptionRenewal(subscriptionId: string, enabl
   }
 }
 
+/** Paddle's current status of a subscription, e.g. active or canceled. */
+export async function paddleSubscriptionStatus(subscriptionId: string) {
+  const apiKey = paddleApiKey()
+  if (!apiKey) throw new Error('PADDLE_API_KEY is not configured')
+  const response = await fetch(`${paddleApiBaseUrl()}/subscriptions/${encodeURIComponent(subscriptionId)}`, {
+    headers: { Authorization: `Bearer ${apiKey}` },
+  })
+  const payload = await response.json().catch(() => null) as { data?: { status?: string }; error?: { detail?: string } } | null
+  if (!response.ok) throw new Error(payload?.error?.detail || `Paddle subscription read failed (${response.status})`)
+  return payload?.data?.status ?? ''
+}
+
 /** Paddle's own page where the customer changes the card of a subscription. */
 export async function paddleSubscriptionPaymentUpdateUrl(subscriptionId: string) {
   const apiKey = paddleApiKey()
@@ -224,6 +236,43 @@ export async function paddleSubscriptionPaymentUpdateUrl(subscriptionId: string)
   if (!response.ok) throw new Error(payload?.error?.detail || `Paddle subscription read failed (${response.status})`)
   const url = payload?.data?.management_urls?.update_payment_method
   if (!url) throw new Error('Paddle returned no payment update link')
+  return url
+}
+
+/**
+ * Paddle's own customer portal for the customer who paid a transaction:
+ * cards, invoices and the subscription, without a billing screen of ours.
+ * The customer is read from the transaction, since that is what every paid
+ * package keeps, whether it renews or was paid once.
+ */
+export async function paddleCustomerPortalUrl(source: { transactionId?: string; subscriptionId?: string }) {
+  const apiKey = paddleApiKey()
+  if (!apiKey) throw new Error('PADDLE_API_KEY is not configured')
+  const headers = { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' }
+  const path = source.subscriptionId
+    ? `subscriptions/${encodeURIComponent(source.subscriptionId)}`
+    : `transactions/${encodeURIComponent(source.transactionId ?? '')}`
+  const lookup = await fetch(`${paddleApiBaseUrl()}/${path}`, { headers })
+  const read = await lookup.json().catch(() => null) as {
+    data?: { id?: string; customer_id?: string | null; subscription_id?: string | null }
+    error?: { detail?: string }
+  } | null
+  if (!lookup.ok) throw new Error(read?.error?.detail || `Paddle customer lookup failed (${lookup.status})`)
+  const customerId = read?.data?.customer_id
+  if (!customerId) throw new Error('Paddle has no customer for this package')
+  const subscriptionId = source.subscriptionId ?? read?.data?.subscription_id
+  const session = await fetch(`${paddleApiBaseUrl()}/customers/${encodeURIComponent(customerId)}/portal-sessions`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(subscriptionId ? { subscription_ids: [subscriptionId] } : {}),
+  })
+  const created = await session.json().catch(() => null) as {
+    data?: { urls?: { general?: { overview?: string } } }
+    error?: { detail?: string }
+  } | null
+  if (!session.ok) throw new Error(created?.error?.detail || `Paddle portal session failed (${session.status})`)
+  const url = created?.data?.urls?.general?.overview
+  if (!url) throw new Error('Paddle returned no portal link')
   return url
 }
 

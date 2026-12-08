@@ -2549,5 +2549,10 @@
   "creative.creditNoticeTitle": "Kjo harxhon kredi",
   "creative.creditNoticeBody": "Përmirësimi me AI harxhon kredi nga balanca jote.",
   "creative.creditNoticeCancel": "Anulo",
-  "creative.creditNoticeContinue": "Vazhdo"
+  "creative.creditNoticeContinue": "Vazhdo",
+  "billing.customerPortal": "Menaxho pagesat dhe faturat",
+  "billing.customerPortalFailed": "Portali i pagesave nuk u hap. Provo përsëri.",
+  "billing.packageActivatedPlan": "Paketa u aktivizua. Krijo postimet e javës së parë.",
+  "billing.subscriptionEnded": "Ky abonim është anuluar dhe nuk mund të rinovohet. Bli një paketë të re kur të mbarojë kjo periudhë.",
+  "server.SUBSCRIPTION_ENDED": "Ky abonim është anuluar dhe nuk mund të rinovohet. Bli një paketë të re kur të mbarojë kjo periudhë."
 }

@@ -2549,5 +2549,10 @@
   "creative.creditNoticeTitle": "Questo usa crediti",
   "creative.creditNoticeBody": "Il miglioramento con l'IA usa crediti dal tuo saldo.",
   "creative.creditNoticeCancel": "Annulla",
-  "creative.creditNoticeContinue": "Continua"
+  "creative.creditNoticeContinue": "Continua",
+  "billing.customerPortal": "Gestisci pagamenti e fatture",
+  "billing.customerPortalFailed": "Il portale dei pagamenti non si è aperto. Riprova.",
+  "billing.packageActivatedPlan": "Il tuo pacchetto è attivo. Crea i post della prima settimana.",
+  "billing.subscriptionEnded": "Questo abbonamento è stato annullato e non può più rinnovarsi. Acquista un nuovo pacchetto alla fine di questo periodo.",
+  "server.SUBSCRIPTION_ENDED": "Questo abbonamento è stato annullato e non può più rinnovarsi. Acquista un nuovo pacchetto alla fine di questo periodo."
 }
