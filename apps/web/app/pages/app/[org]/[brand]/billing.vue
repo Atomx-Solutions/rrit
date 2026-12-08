@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { DEFAULT_PACKAGE_REQUEST } from '~~/shared/utils/package-defaults'
+import { clearPendingPurchase, readPendingPurchase } from '~/utils/pending-purchase'
 
 definePageMeta({ layout: 'dashboard', middleware: 'workspace' })
 
@@ -63,6 +64,10 @@ const { data: billing, refresh: refreshBilling } = billingRequest
 const { data: platformPricing } = await useFetch<{ videoPriceCents: number; postPriceCents: number }>('/api/package-requests', { lazy: true, key: 'package-pricing' })
 
 const requestOpen = ref(false)
+// The package a new customer picks; a choice made on the public site before
+// signing up arrives here and opens the purchase straight away.
+const packagePosts = ref(DEFAULT_PACKAGE_REQUEST.posts)
+const packageVideos = ref(DEFAULT_PACKAGE_REQUEST.videos)
 const postRequestOpen = ref(false)
 const postsRequested = ref(DEFAULT_PACKAGE_REQUEST.posts)
 const videoRequestOpen = ref(false)
@@ -77,10 +82,19 @@ function openRequested(request: unknown) {
   // a click outside the dialog and close it again.
   setTimeout(() => {
     if (request === 'credits') creditRequestOpen.value = true
-    if (request === 'package') requestOpen.value = true
+    if (request === 'package' && !billing.value?.customPackage) requestOpen.value = true
   }, 0)
 }
 onMounted(() => {
+  const chosen = readPendingPurchase()
+  clearPendingPurchase()
+  // What was chosen on the public site goes straight to payment: the customer
+  // already saw the amounts and the total there.
+  if (chosen && !billing.value?.customPackage) {
+    packagePosts.value = chosen.posts
+    packageVideos.value = chosen.videos
+    void buyPackage({ posts: chosen.posts, videos: chosen.videos, autoRenew: false })
+  }
   openRequested(pendingRequest.value?.request ?? route.query.request)
   pendingRequest.value = null
   // The request is a one-time instruction: drop it from the address so a
@@ -507,7 +521,7 @@ async function declineProposal() {
             <p v-if="customPackage" class="text-sm text-muted" data-testid="custom-package-end">
               {{ t('billing.customPackagePeriod', { start: formatPeriodDate(customPackage.startsAt), end: formatPeriodDate(customPackage.endsAt) }) }}
             </p>
-            <p v-else class="text-sm text-muted">{{ t('request.appBody') }}</p>
+            <p v-else class="text-sm text-muted">{{ t('purchase.body') }}</p>
             <USwitch
               v-if="customPackage?.renewable"
               class="pt-1"
@@ -538,18 +552,16 @@ async function declineProposal() {
             v-model:open="requestOpen"
             :dismissible="false"
             :close="true"
-            :title="customPackage ? t('request.appRenewTitle') : t('request.appTitle')"
+            :title="t('purchase.title')"
           >
             <template #body>
-              <PackageRequestForm
-                endpoint="/api/billing/package-request"
-                compact
-                contact-known
+              <PackagePurchaseForm
+                v-model:posts="packagePosts"
+                v-model:videos="packageVideos"
+                signed-in
                 :currency="(billing?.currency === 'EUR' ? 'EUR' : 'CHF')"
                 :exchange-rate="billing?.exchangeRate || 1"
-                :buyable="!customPackage"
                 :buying="buyingAddOn"
-                @sent="requestOpen = false"
                 @buy="buyPackage"
               />
             </template>

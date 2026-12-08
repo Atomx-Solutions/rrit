@@ -297,7 +297,7 @@
   "landing.inCalendar": "Dans le calendrier",
   "landing.clearBudget": "BUDGET CLAIR. PUBLICATION PAR PUBLICATION.",
   "landing.howManyPosts": "De combien de publications avez-vous besoin ?",
-  "landing.packageRhythm": "Dites-nous combien de publications il vous faut chaque mois et nous préparerons une offre pour votre entreprise.",
+  "landing.packageRhythm": "Choisissez le nombre de publications et de vidéos par mois, voyez le prix et achetez tout de suite.",
   "landing.packageSummaryTitle": "Pack de contenu Framic",
   "landing.packagePerMonth": "{{price}} / mois",
   "landing.packagePosts": "{{count}} publications",
@@ -2523,5 +2523,10 @@
   "server.PACKAGE_ACTIVE_EXISTS": "Vous avez déjà un forfait en cours. Ajoutez-y plutôt des publications, des vidéos ou des crédits.",
   "server.PACKAGE_PRICE_INVALID": "Ce forfait n’a pas de prix valide. Contactez l’équipe.",
   "billing.buyPackageNow": "Acheter maintenant",
-  "billing.buyPackageOrRequest": "Achetez maintenant à ces prix, ou envoyez une demande et nous vous ferons une offre."
+  "billing.buyPackageOrRequest": "Achetez maintenant à ces prix, ou envoyez une demande et nous vous ferons une offre.",
+  "purchase.title": "Acheter votre forfait",
+  "purchase.total": "Total par mois",
+  "purchase.posts": "Publications par mois",
+  "purchase.videos": "Vidéos par mois",
+  "purchase.body": "Choisissez le nombre de publications et de vidéos par mois et achetez votre forfait tout de suite."
 }

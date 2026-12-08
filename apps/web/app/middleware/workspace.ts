@@ -1,4 +1,5 @@
 import { canReuseWorkspaceRedirect } from '~/utils/workspace-redirect'
+import { readPendingPurchase } from '~/utils/pending-purchase'
 
 function startMonthlyPlannerLoad(path: string) {
   if (!/\/monthly-planner\/?$/.test(path)) return null
@@ -57,7 +58,10 @@ export default defineNuxtRouteMiddleware(async (to) => {
       to.path === '/onboarding' &&
       (business.workspace.onboarding >= 4 || business.workspace.onboardingSkipped)
     )
-      return navigateTo(`/app/${business.id}/${business.slug}/overview`, { replace: true })
+      return navigateTo(
+        `/app/${business.id}/${business.slug}/${import.meta.client && readPendingPurchase() ? 'billing' : 'overview'}`,
+        { replace: true },
+      )
     if (
       business &&
       to.params.org &&

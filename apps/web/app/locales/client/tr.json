@@ -297,7 +297,7 @@
   "landing.inCalendar": "Takvimde",
   "landing.clearBudget": "NET BÜTÇE. GÖNDERİ GÖNDERİ.",
   "landing.howManyPosts": "Kaç gönderiye ihtiyacınız var?",
-  "landing.packageRhythm": "Her ay kaç gönderiye ihtiyacınız olduğunu söyleyin, işletmeniz için bir teklif hazırlayalım.",
+  "landing.packageRhythm": "Her ay kaç gönderi ve video gerektiğini seç, fiyatı gör ve hemen satın al.",
   "landing.packageSummaryTitle": "Framic içerik paketi",
   "landing.packagePerMonth": "{{price}} / ay",
   "landing.packagePosts": "{{count}} gönderi",
@@ -2523,5 +2523,10 @@
   "server.PACKAGE_ACTIVE_EXISTS": "Zaten devam eden bir paketiniz var. Bunun yerine ona gönderi, video veya kredi ekleyin.",
   "server.PACKAGE_PRICE_INVALID": "Bu paketin geçerli bir fiyatı yok. Ekiple iletişime geçin.",
   "billing.buyPackageNow": "Şimdi satın al",
-  "billing.buyPackageOrRequest": "Bu fiyatlarla şimdi satın alın veya talep gönderin, size bir teklif gönderelim."
+  "billing.buyPackageOrRequest": "Bu fiyatlarla şimdi satın alın veya talep gönderin, size bir teklif gönderelim.",
+  "purchase.title": "Paketi satın al",
+  "purchase.total": "Aylık toplam",
+  "purchase.posts": "Aylık gönderi",
+  "purchase.videos": "Aylık video",
+  "purchase.body": "Her ay kaç gönderi ve video gerektiğini seç ve paketini hemen satın al."
 }

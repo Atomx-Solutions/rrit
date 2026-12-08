@@ -297,7 +297,7 @@
   "landing.inCalendar": "On the calendar",
   "landing.clearBudget": "CLEAR BUDGET. POST BY POST.",
   "landing.howManyPosts": "How many posts do you need?",
-  "landing.packageRhythm": "Tell us how many posts you need each month and we will prepare an offer for your business.",
+  "landing.packageRhythm": "Choose how many posts and videos you need each month, see the price and buy right away.",
   "landing.packageSummaryTitle": "Framic content package",
   "landing.packagePerMonth": "{{price}} / month",
   "landing.packagePosts": "{{count}} posts",
@@ -2523,5 +2523,10 @@
   "server.PACKAGE_ACTIVE_EXISTS": "You already have a running package. Add posts, videos or credits to it instead.",
   "server.PACKAGE_PRICE_INVALID": "This package has no valid price. Contact the team.",
   "billing.buyPackageNow": "Buy now",
-  "billing.buyPackageOrRequest": "Buy now at these prices, or send a request and we will send you an offer."
+  "billing.buyPackageOrRequest": "Buy now at these prices, or send a request and we will send you an offer.",
+  "purchase.title": "Buy your package",
+  "purchase.total": "Total per month",
+  "purchase.posts": "Posts per month",
+  "purchase.videos": "Videos per month",
+  "purchase.body": "Choose how many posts and videos you need each month and buy your package right away."
 }

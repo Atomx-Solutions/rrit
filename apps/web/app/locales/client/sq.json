@@ -297,7 +297,7 @@
   "landing.inCalendar": "Në kalendar",
   "landing.clearBudget": "BUXHET I QARTË. POSTIM PAS POSTIMI.",
   "landing.howManyPosts": "Sa postime të duhen?",
-  "landing.packageRhythm": "Na trego sa postime të duhen në muaj dhe përgatisim ofertën e përshtatur për biznesin tënd.",
+  "landing.packageRhythm": "Zgjidh sa postime dhe video të duhen në muaj, shiko çmimin dhe bli menjëherë.",
   "landing.packageSummaryTitle": "Paketa e përmbajtjes Framic",
   "landing.packagePerMonth": "{{price}} / muaj",
   "landing.packagePosts": "{{count}} postime",
@@ -2523,5 +2523,10 @@
   "server.PACKAGE_ACTIVE_EXISTS": "Ke tashmë një paketë aktive. Shto postime, video ose kredite në të.",
   "server.PACKAGE_PRICE_INVALID": "Kjo paketë nuk ka çmim të vlefshëm. Kontakto ekipin.",
   "billing.buyPackageNow": "Bli tani",
-  "billing.buyPackageOrRequest": "Bli tani me këto çmime, ose dërgo kërkesë dhe ne të dërgojmë një ofertë."
+  "billing.buyPackageOrRequest": "Bli tani me këto çmime, ose dërgo kërkesë dhe ne të dërgojmë një ofertë.",
+  "purchase.title": "Bli paketën",
+  "purchase.total": "Totali në muaj",
+  "purchase.posts": "Postime në muaj",
+  "purchase.videos": "Video në muaj",
+  "purchase.body": "Zgjidh sa postime dhe video të duhen në muaj dhe bli paketën menjëherë."
 }
