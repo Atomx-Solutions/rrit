@@ -88,12 +88,12 @@ function openRequested(request: unknown) {
 onMounted(() => {
   const chosen = readPendingPurchase()
   clearPendingPurchase()
-  // What was chosen on the public site goes straight to payment: the customer
-  // already saw the amounts and the total there.
+  // What was chosen on the public site opens here with its amounts, so the
+  // customer only picks monthly or one month before Paddle opens.
   if (chosen && !billing.value?.customPackage) {
     packagePosts.value = chosen.posts
     packageVideos.value = chosen.videos
-    void buyPackage({ posts: chosen.posts, videos: chosen.videos, autoRenew: false })
+    openRequested('package')
   }
   openRequested(pendingRequest.value?.request ?? route.query.request)
   pendingRequest.value = null
@@ -254,6 +254,20 @@ watch(renewsAtCheckout, () => {
   preparedProposalId.value = null
   preparedTransactionId.value = null
 })
+// A monthly charge Paddle could not take: Paddle's own page changes the card,
+// then Paddle retries it.
+const openingPaymentUpdate = ref(false)
+async function openPaymentUpdate() {
+  if (openingPaymentUpdate.value) return
+  openingPaymentUpdate.value = true
+  try {
+    const { url } = await $fetch<{ url: string }>('/api/billing/update-payment-method', { method: 'POST' })
+    window.location.assign(url)
+  } catch {
+    showError(t('billing.paymentUpdateFailed'))
+    openingPaymentUpdate.value = false
+  }
+}
 const changingAutoRenew = ref(false)
 async function changeAutoRenew(enabled: boolean) {
   if (changingAutoRenew.value) return
@@ -505,6 +519,19 @@ async function declineProposal() {
 
     <!-- What the business has comes first: its package, its credits and how
          much of the package is used. What it can add follows. -->
+    <!-- A failed renewal is the one thing on this page that needs action, so it
+         leads the page, full width, with the fix beside the message. -->
+    <UAlert
+      v-if="customPackage?.paymentPastDue"
+      color="error"
+      variant="soft"
+      orientation="horizontal"
+      icon="i-lucide-credit-card"
+      :title="t('billing.paymentPastDueTitle')"
+      :description="t('billing.paymentPastDueBody')"
+      :actions="[{ label: t('billing.paymentPastDueAction'), color: 'error', icon: 'i-lucide-arrow-up-right', loading: openingPaymentUpdate, onClick: openPaymentUpdate }]"
+      data-testid="custom-package-past-due"
+    />
     <UCard as="section" :ui="{ body: 'p-4 sm:p-6 space-y-5' }">
       <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div class="flex min-w-0 gap-3">
@@ -521,15 +548,24 @@ async function declineProposal() {
             <p v-if="customPackage" class="text-sm text-muted" data-testid="custom-package-end">
               {{ t('billing.customPackagePeriod', { start: formatPeriodDate(customPackage.startsAt), end: formatPeriodDate(customPackage.endsAt) }) }}
             </p>
+            <!-- Paddle charges a renewing package when its period ends, so the
+                 end of the period is the next charge; otherwise access ends there. -->
+            <p v-if="customPackage" class="text-sm font-medium text-highlighted" data-testid="custom-package-next-date">
+              {{ customPackage.autoRenew
+                ? t('billing.nextChargeOn', { date: formatPeriodDate(customPackage.endsAt) })
+                : t('billing.accessEndsOn', { date: formatPeriodDate(customPackage.endsAt) }) }}
+            </p>
             <p v-else class="text-sm text-muted">{{ t('purchase.body') }}</p>
             <USwitch
-              v-if="customPackage?.renewable"
+              v-if="customPackage"
               class="pt-1"
               :model-value="customPackage.autoRenew"
               :loading="changingAutoRenew"
-              :disabled="changingAutoRenew"
+              :disabled="changingAutoRenew || !customPackage.renewable"
               :label="t('billing.autoRenewToggle')"
-              :description="customPackage.autoRenew ? t('billing.autoRenewOn') : t('billing.autoRenewOff')"
+              :description="!customPackage.renewable
+                ? t('billing.autoRenewOneTime')
+                : customPackage.autoRenew ? t('billing.autoRenewOn') : t('billing.autoRenewOff')"
               @update:model-value="changeAutoRenew"
             />
             <span v-if="customPackage" class="sr-only" data-testid="custom-package-days-remaining">{{ t('billing.customPackageDaysRemaining', { count: customPackage.remainingDays }) }}</span>

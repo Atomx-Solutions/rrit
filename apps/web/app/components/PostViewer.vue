@@ -8,6 +8,7 @@ const viewerOpen = defineModel<boolean>('open', { default: false })
 const viewerIndex = defineModel<number>('index', { default: 0 })
 const { t } = useI18n()
 const downloading = ref(false)
+const toast = useToast()
 const viewerPost = computed(() => props.posts[viewerIndex.value] || null)
 // A ready video's playable mp4 is served through /api/videos/:renderId, so the
 // viewer resolves it only after the user opens a post whose brief reports a
@@ -114,6 +115,16 @@ async function downloadViewerPost() {
     downloading.value = false
   }
 }
+async function copyCaption() {
+  const caption = viewerPost.value?.caption
+  if (!caption) return
+  try {
+    await navigator.clipboard.writeText(caption)
+    toast.add({ title: t('post.captionCopied'), color: 'success', icon: 'i-lucide-check' })
+  } catch {
+    toast.add({ title: t('post.captionCopyFailed'), color: 'error' })
+  }
+}
 </script>
 
 <template>
@@ -208,6 +219,9 @@ async function downloadViewerPost() {
               />
             </UButton>
           </div>
+          <UButton v-if="viewerPost?.caption" class="shrink-0" color="neutral" variant="outline" icon="i-lucide-copy" @click="copyCaption">
+            {{ t('post.copyCaption') }}
+          </UButton>
           <UButton
             class="shrink-0"
             color="primary"

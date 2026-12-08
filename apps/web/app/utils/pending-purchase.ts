@@ -3,7 +3,7 @@
  * waits in the browser through sign-up, email verification and onboarding,
  * and billing opens with it once the workspace exists.
  */
-export type PendingPurchase = { posts: number; videos: number }
+export type PendingPurchase = { posts: number; videos: number; autoRenew: boolean }
 
 const STORAGE_KEY = 'framic.pending-purchase'
 // A choice left behind for longer than a day is no longer what the visitor
@@ -27,7 +27,7 @@ function validAmount(value: unknown, min: number): value is number {
 
 export function savePendingPurchase(choice: PendingPurchase, now = Date.now()) {
   if (!validAmount(choice.posts, 1) || !validAmount(choice.videos, 0)) return
-  const stored: Stored = { posts: choice.posts, videos: choice.videos, savedAt: now }
+  const stored: Stored = { posts: choice.posts, videos: choice.videos, autoRenew: choice.autoRenew === true, savedAt: now }
   try {
     storage()?.setItem(STORAGE_KEY, JSON.stringify(stored))
   } catch {
@@ -47,7 +47,7 @@ export function readPendingPurchase(now = Date.now()): PendingPurchase | null {
       && now - value.savedAt >= 0
       && now - value.savedAt <= MAX_AGE_MS
     )
-      return { posts: value.posts, videos: value.videos }
+      return { posts: value.posts, videos: value.videos, autoRenew: value.autoRenew === true }
   } catch {
     // Storage may be full or blocked; the purchase then starts from the defaults.
   }

@@ -210,6 +210,23 @@ export async function setPaddleSubscriptionRenewal(subscriptionId: string, enabl
   }
 }
 
+/** Paddle's own page where the customer changes the card of a subscription. */
+export async function paddleSubscriptionPaymentUpdateUrl(subscriptionId: string) {
+  const apiKey = paddleApiKey()
+  if (!apiKey) throw new Error('PADDLE_API_KEY is not configured')
+  const response = await fetch(`${paddleApiBaseUrl()}/subscriptions/${encodeURIComponent(subscriptionId)}`, {
+    headers: { Authorization: `Bearer ${apiKey}` },
+  })
+  const payload = await response.json().catch(() => null) as {
+    data?: { management_urls?: { update_payment_method?: string | null } }
+    error?: { detail?: string }
+  } | null
+  if (!response.ok) throw new Error(payload?.error?.detail || `Paddle subscription read failed (${response.status})`)
+  const url = payload?.data?.management_urls?.update_payment_method
+  if (!url) throw new Error('Paddle returned no payment update link')
+  return url
+}
+
 /** Verifies Paddle's ts:h1 signature against the raw request body. */
 export function verifyPaddleSignature(rawBody: string, signature: string, secret: string) {
   const parts = Object.fromEntries(signature.split(';').map((part) => {

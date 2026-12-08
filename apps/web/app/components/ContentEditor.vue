@@ -6,6 +6,16 @@ import { zonedToIso } from '~~/shared/utils/format'
 const props = defineProps<{ id?: string }>()
 const { data, base, commit, transition, notify, conflict, initLive, syncing } = useWorkspace()
 const { t } = useI18n()
+const captionToast = useToast()
+async function copyCaption() {
+  if (!form.caption) return
+  try {
+    await navigator.clipboard.writeText(form.caption)
+    captionToast.add({ title: t('post.captionCopied'), color: 'success', icon: 'i-lucide-check' })
+  } catch {
+    captionToast.add({ title: t('post.captionCopyFailed'), color: 'error' })
+  }
+}
 function validationMessage(check: { key: string; message: string; params?: Record<string, string | number> }) {
   return check.key === 'ai_quality' && check.message === 'server.AI_QUALITY_REVIEW_NEEDED'
     ? t('validation.aiQualityReview')
@@ -707,6 +717,15 @@ onBeforeUnmount(() => {
               :disabled="!editable"
               @apply="form.caption = $event"
             />
+            <UButton
+              variant="outline"
+              color="neutral"
+              icon="i-lucide-copy"
+              :disabled="!form.caption"
+              @click="copyCaption"
+            >
+              {{ t('post.copyCaption') }}
+            </UButton>
           </div>
           <USeparator class="divider" style="margin: 0" />
           <div class="flex flex-wrap items-center justify-between gap-3">

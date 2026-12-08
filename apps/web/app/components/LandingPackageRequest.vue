@@ -8,8 +8,8 @@ import { savePendingPurchase } from '~/utils/pending-purchase'
  */
 const postsRequested = ref<number>(DEFAULT_PACKAGE_REQUEST.posts)
 const videosRequested = ref<number>(DEFAULT_PACKAGE_REQUEST.videos)
-async function buy(value: { posts: number; videos: number }) {
-  savePendingPurchase({ posts: value.posts, videos: value.videos })
+async function buy(value: { posts: number; videos: number; autoRenew: boolean }) {
+  savePendingPurchase(value)
   // Someone already signed in goes straight to payment: the workspace home
   // sends a waiting purchase to billing, which opens the checkout.
   const { authClient } = await import('~/utils/auth-client')
