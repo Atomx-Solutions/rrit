@@ -186,7 +186,7 @@ async function revokeOthers() {
           </div>
         </li>
       </ul>
-      <ListPagination v-model:page="page" v-model:page-size="pageSize" :total="total"
+      <ListPagination v-if="total > pageSize" v-model:page="page" v-model:page-size="pageSize" :total="total"
     /></UCard>
   </div>
 </template>

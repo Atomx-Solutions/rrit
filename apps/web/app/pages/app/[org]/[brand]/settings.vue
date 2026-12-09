@@ -97,6 +97,15 @@ async function saveAndLeave() {
   await save()
   if (!dirty.value) finishLeave(true)
 }
+// Two letters read as a person; a lone first letter looked like a typo.
+const initials = computed(() =>
+  form.name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join(''),
+)
 </script>
 <template>
   <DashboardPage
@@ -118,11 +127,10 @@ async function saveAndLeave() {
         variant="link"
         class="w-full"
         :ui="{
-          // On a phone the four tabs show as icons, as on the business page,
-          // so none is cut off or pushed onto a second row.
-          list: 'flex-nowrap gap-0 border-b-0 sm:gap-1',
-          trigger: 'min-w-0 flex-1 justify-center min-h-10 sm:flex-none sm:grow-0 sm:px-3',
-          label: 'hidden sm:inline',
+          // Short names stay visible on a phone too, as on the business page.
+          list: 'flex-nowrap gap-0 border-b-0 sm:gap-1 sm:justify-center',
+          trigger: 'min-w-0 flex-1 flex-col gap-0.5 justify-center min-h-10 px-1 sm:flex-row sm:gap-1.5 sm:flex-none sm:grow-0 sm:px-3',
+          label: 'text-[11px] leading-tight sm:text-sm',
         }"
       />
     </template>
@@ -133,9 +141,9 @@ async function saveAndLeave() {
       icon="i-lucide-history"
       :title="t('settings.recoveredTitle')"
       :description="t('settings.recoveredDescription')"
-      class="max-w-3xl"
+      class="mx-auto w-full max-w-3xl"
     />
-    <UCard class="max-w-3xl" :ui="{ body: 'p-5 sm:p-7' }"
+    <UCard class="mx-auto w-full max-w-3xl" :ui="{ body: 'p-5 sm:p-7' }"
       ><LazyAccountSecurity v-if="tab === 'security'" /><UForm
         v-else
         :state="form"
@@ -146,11 +154,8 @@ async function saveAndLeave() {
       >
         <template v-if="tab === 'profile'"
           ><div class="actions">
-            <UAvatar :alt="form.name" size="xl" />
-            <div class="space-y-1">
-              <h2>{{ t('settings.yourProfile') }}</h2>
-              <p class="small muted mt-1">{{ t('settings.businessAccount') }}</p>
-            </div>
+            <UAvatar :text="initials" size="xl" />
+            <h2>{{ t('settings.yourProfile') }}</h2>
           </div>
           <UFormField :label="t('settings.fullName')" name="name" class="field" required
             ><UInput
@@ -196,11 +201,22 @@ async function saveAndLeave() {
           ></template
         ><template v-if="tab === 'organization'"
           ><h2>{{ t('settings.workspaceManagement') }}</h2>
-          <div class="actions">
-            <UButton :to="`${base}/brand`" variant="outline" color="neutral"
-              >{{ t('settings.businessIdentity') }}</UButton
-            ><UButton :to="`${base}/billing`" variant="outline" color="neutral"
-              >{{ t('settings.planBilling') }}</UButton
+          <div class="divide-y divide-default overflow-hidden rounded-lg border border-default">
+            <UButton
+              v-for="link in [
+                { to: `${base}/brand`, icon: 'i-lucide-store', label: t('settings.businessIdentity') },
+                { to: `${base}/billing`, icon: 'i-lucide-credit-card', label: t('settings.planBilling') },
+              ]"
+              :key="link.to"
+              :to="link.to"
+              color="neutral"
+              variant="ghost"
+              size="lg"
+              :icon="link.icon"
+              trailing-icon="i-lucide-chevron-right"
+              class="w-full rounded-none px-4 py-3 hover:bg-elevated/60 hover:text-primary"
+              :ui="{ trailingIcon: 'ms-auto text-muted transition-transform group-hover:translate-x-0.5' }"
+              >{{ link.label }}</UButton
             >
           </div>
           <USeparator class="divider" />
@@ -228,7 +244,8 @@ async function saveAndLeave() {
               ? t('settings.unsavedChanges')
               : saved
                 ? t('common.saved')
-                : t('settings.preferencesSaved')
+                : ''
+
           }}</span>
         </div>
       </UForm></UCard

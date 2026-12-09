@@ -69,7 +69,7 @@ describe('dashboard toolbar borders', () => {
   })
 
   it('removes the inactive tab baseline from the settings toolbar', () => {
-    expect(settingsPage).toContain("list: 'flex-nowrap gap-0 border-b-0 sm:gap-1'")
+    expect(settingsPage).toContain("list: 'flex-nowrap gap-0 border-b-0 sm:gap-1 sm:justify-center'")
   })
 
   it('keeps the connected accounts title on a phone instead of naming it Posts', () => {
