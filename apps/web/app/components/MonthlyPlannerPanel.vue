@@ -952,6 +952,32 @@ onBeforeUnmount(() => clearInterval(timer))
         </UButton>
       </div>
 
+      <!-- The drafts on their way, one still tile each, so the page shows what
+           is coming instead of empty space. A finished draft takes its tile. -->
+      <section v-if="batchTotal" class="mt-4 rounded-xl border border-primary/20 bg-primary/5 p-4">
+        <div class="mb-3 flex items-center gap-3">
+          <div class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <UIcon name="i-lucide-image" class="size-4" />
+          </div>
+          <h3 class="text-sm font-semibold text-highlighted">{{ t('content.filterPosts') }}</h3>
+          <UBadge color="primary" variant="subtle" size="sm">{{ batchCompleted }} / {{ batchTotal }}</UBadge>
+        </div>
+        <ul class="-m-1 flex gap-3 overflow-x-auto p-1 pb-2">
+          <li v-for="post in batchPosts" :key="post.id" class="w-36 shrink-0 sm:w-40">
+            <div class="aspect-square overflow-hidden rounded-lg">
+              <MediaThumbnail :post="post" :alt="post.title" width="160" height="160" class="size-full" />
+            </div>
+            <p class="mt-1.5 truncate text-xs font-medium text-highlighted">{{ post.title }}</p>
+          </li>
+          <li v-for="slot in Math.max(0, batchTotal - batchPosts.length)" :key="`slot-${slot}`" class="w-36 shrink-0 sm:w-40">
+            <div class="flex aspect-square items-center justify-center rounded-lg border border-dashed border-primary/30 bg-default/70 text-primary/50">
+              <UIcon name="i-lucide-image" class="size-7" />
+            </div>
+            <div class="mt-2 h-2.5 w-3/4 rounded bg-primary/10" />
+          </li>
+        </ul>
+      </section>
+
       <UAlert
         v-if="!planner.workerAlive"
         class="mt-4"

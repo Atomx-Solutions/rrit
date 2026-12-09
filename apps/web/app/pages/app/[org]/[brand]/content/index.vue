@@ -205,6 +205,13 @@ async function remove() {
         icon="i-lucide-search-x"
       />
     </UCard>
+    <DashboardEmpty
+      v-else
+      :title="t('content.noPosts')"
+      :description="t('content.noPostsDescription')"
+      icon="i-lucide-search-x"
+      :actions="[{ label: t('content.createPost'), to: `${base}/monthly-planner`, color: 'primary' }]"
+    />
     <!-- Chosen posts get the same floating bar as the gallery. -->
     <div
       v-if="selected.length"
@@ -218,13 +225,6 @@ async function remove() {
         t('content.deleteSelected')
       }}</UButton>
     </div>
-    <DashboardEmpty
-      v-else
-      :title="t('content.noPosts')"
-      :description="t('content.noPostsDescription')"
-      icon="i-lucide-search-x"
-      :actions="[{ label: t('content.createPost'), to: `${base}/monthly-planner`, color: 'primary' }]"
-    />
     <UModal
       v-if="deleteOpen"
       v-model:open="deleteOpen"
