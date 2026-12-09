@@ -858,7 +858,8 @@ describe('AI creative generation', () => {
     const headlineOnly = monthlyImagePrompt({ ...input, creative: { ...input.creative, eyebrow: '', cta: '' } })
     expect(headlineOnly).toContain(`the headline "${input.creative.headline}"`)
     expect(headlineOnly).not.toContain('call to action "')
-    expect(headlineOnly).not.toContain('a small line')
+    expect(headlineOnly).not.toContain('a short line')
+    expect(full).toContain('says what the business offers')
   })
 
   it('keeps the photograph true and invents nothing', () => {
