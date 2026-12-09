@@ -193,12 +193,6 @@ async function remove() {
             <UBadge v-if="filterCount" size="sm" color="primary" variant="solid" class="ms-0.5 rounded-full">{{ filterCount }}</UBadge>
           </UButton>
         </UDropdownMenu>
-        <div v-if="selected.length" class="flex items-center gap-2 sm:ms-auto">
-          <UButton color="neutral" variant="outline" size="sm" @click="selected = []">{{ t('gallery.clearSelection') }}</UButton>
-          <UButton color="error" variant="soft" size="sm" icon="i-lucide-trash-2" @click="openDelete"
-            >{{ t('content.deleteSelected') }} {{ selected.length }}</UButton
-          >
-        </div>
       </div>
       <template v-if="posts.length">
         <PostsTable v-model:selected="selected" :posts="paginated" selectable />
@@ -211,6 +205,19 @@ async function remove() {
         icon="i-lucide-search-x"
       />
     </UCard>
+    <!-- Chosen posts get the same floating bar as the gallery. -->
+    <div
+      v-if="selected.length"
+      class="sticky bottom-4 z-20 mx-auto mt-4 flex w-fit items-center gap-1 rounded-full border border-default bg-default py-1.5 ps-4 pe-1.5 shadow-lg"
+    >
+      <span class="me-2 text-sm font-medium">{{ t('gallery.selectedCount', { count: selected.length }) }}</span>
+      <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-x" class="rounded-full" @click="selected = []">{{
+        t('common.cancel')
+      }}</UButton>
+      <UButton color="error" size="sm" icon="i-lucide-trash-2" class="rounded-full" @click="openDelete">{{
+        t('content.deleteSelected')
+      }}</UButton>
+    </div>
     <DashboardEmpty
       v-else
       :title="t('content.noPosts')"
