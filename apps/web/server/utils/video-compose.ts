@@ -228,6 +228,9 @@ export async function composeBrandedVideo(input: {
   // across the canvas with its top edge at `y` pixels, over a blurred,
   // darkened fill of itself, instead of being cropped to fill.
   placement?: { y: number }
+  // A designed full-canvas still shown over the opening of the motion, held
+  // for `hold` seconds and then dissolved into the motion over `fade` seconds.
+  cover?: { image: Buffer; hold: number; fade: number }
 }): Promise<Buffer> {
   const { width, height } = input.target
   if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0)
@@ -239,8 +242,10 @@ export async function composeBrandedVideo(input: {
     const outputPath = join(directory, 'final.mp4')
     const overlays = input.overlays || []
     const overlayPaths = overlays.map((_, index) => join(directory, `overlay-${index}.png`))
+    const coverPath = join(directory, 'cover.jpg')
     await Promise.all([
       writeFile(motionPath, input.motion),
+      ...(input.cover ? [writeFile(coverPath, input.cover.image)] : []),
       ...overlays.map((overlay, index) => writeFile(overlayPaths[index]!, overlay.image)),
     ])
     const source = await probe(motionPath)
@@ -260,12 +265,20 @@ export async function composeBrandedVideo(input: {
       return `[${index + 1}:v]format=rgba,fade=in:st=${start}:d=${OVERLAY_REVEAL_SECONDS}:alpha=1[o${index}];`
         + `[${index ? `m${index}` : 'motion'}][o${index}]overlay=x=0:y='if(lt(t,${end}),${rise}*pow(1-max(0,t-${start})/${OVERLAY_REVEAL_SECONDS},3),0)':eval=frame:shortest=1,format=yuv420p[m${index + 1}];`
     }).join('')
-    const composed = overlays.length ? `m${overlays.length}` : 'motion'
+    const layeredOut = overlays.length ? `m${overlays.length}` : 'motion'
+    const coverInput = overlays.length + 1
+    const covered = input.cover
+      ? `[${coverInput}:v]scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},setsar=1,format=rgba,`
+        + `fade=out:st=${Math.max(0, Math.min(input.cover.hold, source.duration - input.cover.fade))}:d=${input.cover.fade}:alpha=1[cv];`
+        + `[${layeredOut}][cv]overlay=x=0:y=0:shortest=1,format=yuv420p[mc];`
+      : ''
+    const composed = input.cover ? 'mc' : layeredOut
     await run(ffmpegBinary(), [
       '-hide_banner', '-loglevel', 'error', '-nostdin', '-y',
       '-i', motionPath,
       ...overlayPaths.flatMap((path) => ['-loop', '1', '-framerate', '30', '-t', String(source.duration), '-i', path]),
-      '-filter_complex', `${motion}${layered}[${composed}]null[out]`,
+      ...(input.cover ? ['-loop', '1', '-framerate', '30', '-t', String(source.duration), '-i', coverPath] : []),
+      '-filter_complex', `${motion}${layered}${covered}[${composed}]null[out]`,
       '-map', '[out]', '-an', '-c:v', 'libx264', '-preset', 'medium', '-crf', '18',
       '-pix_fmt', 'yuv420p', '-movflags', '+faststart', outputPath,
     ], { timeout: 180_000, maxBuffer: 2 * 1024 * 1024 })

@@ -1789,11 +1789,13 @@ async function advanceMonthlyPlan(db: Pool, plan: PlanRow, timed: PlannerTimed) 
       caption: string
       title: string
       headline: string | null
+      eyebrow: string | null
       layout: string | null
       asset_id: string | null
     }>(
       `SELECT payload->>'caption' AS caption,payload->>'title' AS title,
       payload#>>'{aiProvenance,creative,headline}' AS headline,
+      payload#>>'{aiProvenance,creative,eyebrow}' AS eyebrow,
       payload#>>'{aiProvenance,creative,layout}' AS layout,
       payload#>>'{aiProvenance,assetId}' AS asset_id
     FROM posts WHERE monthly_plan_id=$1 ORDER BY monthly_slot`,
@@ -1854,7 +1856,9 @@ async function advanceMonthlyPlan(db: Pool, plan: PlanRow, timed: PlannerTimed) 
           research: { sources: research.sources },
           previousPosts: earlier.rows,
           previousGeneratedPostCount: previousGeneratedAssets.length,
-          styleProfile: previousPageStyle.profile || editorial.styleProfile,
+          // Only a connected page has a style to follow; a profile the planner
+          // invented for the plan would give every post the same look.
+          styleProfile: previousPageStyle.profile,
           previousPageStyle: {
             examples: previousPageStyle.examples,
             historySummary: previousPageStyle.historySummary,
@@ -1977,7 +1981,9 @@ async function advanceMonthlyPlan(db: Pool, plan: PlanRow, timed: PlannerTimed) 
         slot,
         creative: content.creative,
         logoAvailable: Boolean(brandLogo),
-        styleProfile: previousPageStyle.profile || editorial.styleProfile,
+        // Only a connected page has a style to follow; a profile the planner
+        // invented for the plan would give every post the same look.
+        styleProfile: previousPageStyle.profile,
         previousPageStyle: previousPageStyle.contactSheet
           ? {
               exampleCount: previousPageStyle.examples.length,
@@ -1990,7 +1996,6 @@ async function advanceMonthlyPlan(db: Pool, plan: PlanRow, timed: PlannerTimed) 
               ],
             }
           : undefined,
-        previousGeneratedPostCount: previousGeneratedAssets.length,
         revisionFeedback,
         guardrails: slotBrain.guardrails.map((guardrail) => guardrail.text),
         featured: slotFeatured(plan.evidence.brand.facts, slot.factIds, slotBrain.offer),
@@ -2005,16 +2010,11 @@ async function advanceMonthlyPlan(db: Pool, plan: PlanRow, timed: PlannerTimed) 
         prompt: imagePrompt,
         channel: slot.channel,
         reference: original.bytes,
-        styleReferences: previousPageStyle.contactSheet
-          ? [
-              { bytes: previousPageStyle.contactSheet },
-              ...(previousGeneratedContactSheet
-                ? [{ bytes: previousGeneratedContactSheet }]
-                : []),
-            ]
-          : previousGeneratedContactSheet
-            ? [{ bytes: previousGeneratedContactSheet }]
-            : undefined,
+        // Only the page's own posts go to the painter, as an example of its
+        // style. Earlier generated posts are not sent: an image model imitates
+        // whatever it is shown, so a "do not repeat these" sheet made every
+        // post look like the last. Variety comes from each slot's own route.
+        styleReferences: previousPageStyle.contactSheet ? [{ bytes: previousPageStyle.contactSheet }] : undefined,
       }))
       // The provider result is the complete design. Local processing only
       // normalizes the output and places the approved logo in a dynamically
@@ -2046,7 +2046,9 @@ async function advanceMonthlyPlan(db: Pool, plan: PlanRow, timed: PlannerTimed) 
           content,
           previousPosts: earlier.rows,
           previousGeneratedPostCount: previousGeneratedAssets.length,
-          styleProfile: previousPageStyle.profile || editorial.styleProfile,
+          // Only a connected page has a style to follow; a profile the planner
+          // invented for the plan would give every post the same look.
+          styleProfile: previousPageStyle.profile,
           previousPageStyle: {
             examples: previousPageStyle.examples,
             referenceCount: previousPageStyle.referenceCount,

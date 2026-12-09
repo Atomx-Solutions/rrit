@@ -240,8 +240,10 @@ export type LogoZone = z.infer<typeof logoZoneSchema>
 
 export const creativeSchema = z.object({
   headline: z.string().trim().min(3).max(64),
-  eyebrow: z.string().trim().min(2).max(48),
-  cta: z.string().trim().min(2).max(ctaMaxLength),
+  // Optional: an empty eyebrow or call to action is left out of the image, so
+  // a post is not forced into the same headline-plus-button advert every time.
+  eyebrow: z.string().trim().max(48),
+  cta: z.string().trim().max(ctaMaxLength),
   // Describes the model's unique composition; it never selects a coded preset.
   layout: z.string().trim().min(1).max(600),
   // Required of the model, because provider structured output rejects a
