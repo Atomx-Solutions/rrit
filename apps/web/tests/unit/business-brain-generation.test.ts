@@ -477,7 +477,7 @@ describe('image prompt', () => {
     })
     expect(prompt).toContain('Mos përmend kurrë pije alkoolike.')
     expect(prompt).toContain('Mos përdor fotografi me fëmijë.')
-    expect(prompt).toContain('They are prohibitions, not preferences')
+    expect(prompt).toContain('Rules of this business that override everything above')
   })
 
   // The guardrails pushed a real prompt to 12181 bytes and the image stage
@@ -503,7 +503,6 @@ describe('image prompt', () => {
       slot,
       logoAvailable: true,
       styleProfile,
-      previousGeneratedPostCount: 5,
       previousPageStyle: { exampleCount: 12, dimensions: Array.from({ length: 5 }, () => 'x'.repeat(60)) },
       revisionFeedback: ['x'.repeat(400)],
       guardrails: Array.from({ length: 10 }, (_, index) => `Rregulli ${index}: ${'x'.repeat(200)}`),
@@ -514,7 +513,7 @@ describe('image prompt', () => {
   it('never carries facts or offer prices into the image', () => {
     const prompt = monthlyImagePrompt({ brand, creative, slot, guardrails: [] })
     expect(prompt).not.toContain('2.5')
-    expect(prompt).toContain('never invent a branded product, person, venue feature, sign, offer')
+    expect(prompt).toContain('Never add text, prices, offers, logos')
     expect(prompt).toContain(sceneDressingRule)
   })
 
@@ -526,8 +525,8 @@ describe('image prompt', () => {
       featured: ['Muffin me boronicë', ' Muffin me boronicë ', 'Kapuçino'],
     })
     expect(prompt).toContain('["Muffin me boronicë","Kapuçino"]')
-    expect(prompt).toContain('no price, amount, discount or other number')
-    expect(monthlyImagePrompt({ brand, creative, slot })).not.toContain('This post is about these products')
+    expect(prompt).toContain('never written and never with a price')
+    expect(monthlyImagePrompt({ brand, creative, slot })).not.toContain('Show these products')
   })
 
   it('features the cited products and offers and the slot offer, not plain facts', () => {

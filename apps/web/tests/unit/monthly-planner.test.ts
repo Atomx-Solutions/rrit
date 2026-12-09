@@ -724,8 +724,8 @@ describe('AI creative generation', () => {
       language: 'tr-TR',
     })
 
-    expect(prompt).toContain('correct Turkish spelling and diacritics')
-    expect(prompt).not.toContain('correct Albanian diacritics')
+    expect(prompt).toContain('correct Turkish spelling')
+    expect(prompt).not.toContain('Albanian')
   })
 
   it('builds full AI art direction and platform-specific edit instructions', () => {
@@ -736,6 +736,7 @@ describe('AI creative generation', () => {
       layout: 'An original warm evening composition built around the real dining room.',
       logoZone: 'auto' as const,
     }
+    const slotLayout = 'Build an original warm evening composition around the real dining room.'
     const monthly = monthlyImagePrompt({
       brand: { name: 'Aurum', industry: 'Restaurant', audience: 'Mysafirë në Prishtinë' },
       creative,
@@ -751,22 +752,14 @@ describe('AI creative generation', () => {
         algorithmGoal: 'saves',
       },
     })
-    expect(monthly).toContain('complete, original, premium 4:5 social-media post')
+    expect(monthly).toContain('one finished, original Instagram post')
     expect(monthly).toContain(creative.headline)
-    expect(monthly).toContain('no application template or hard-coded layout')
-    expect(monthly).toContain('You are solely responsible for the final visual design')
-    expect(monthly).toContain('centre-crops it to the final Instagram image at exactly 1080x1350 (4:5)')
-    expect(monthly).toContain('malformed hands or faces')
-    expect(monthly).toContain('giant expressive typographic gesture')
-    expect(monthly).toContain('clean contemporary sans-serif')
-    expect(monthly).toContain('8-point spacing rhythm')
-    expect(monthly).toContain('correct Albanian spelling and diacritics')
-    expect(monthly).toContain('Semantic composition fingerprint')
-    expect(monthly).toContain('"focalAnchor":"lower_left"')
-    expect(monthly).toContain('verification contract, not a preset')
-    expect(monthly).toContain('Audience-state direction')
-    expect(monthly).toContain('Execute it natively for Instagram')
-    expect(monthly).toContain('not produce a generic cross-platform design')
+    expect(monthly).toContain('centre-cropped to exactly 1080x1350 (4:5)')
+    expect(monthly).toContain('correct Albanian spelling')
+    expect(monthly).toContain('One clean sans-serif, at most two weights')
+    expect(monthly).toContain(slotLayout)
+    expect(monthly).toContain('anchored lower left')
+    expect(monthly).toContain('type lives in the right zone')
 
     const edited = postImageEditPrompt({
       brand: {
@@ -815,8 +808,8 @@ describe('AI creative generation', () => {
       discardedHeightPerSide: '0%',
     })
     const tiktok = monthlyImagePrompt({ ...imagePromptInput(), slot: { ...imagePromptInput().slot, channel: 'TikTok' } })
-    expect(tiktok).toContain('final TikTok image at exactly 1080x1920 (9:16)')
-    expect(tiktok).toContain('full-screen vertical 9:16 photo post')
+    expect(tiktok).toContain('centre-cropped to exactly 1080x1920 (9:16)')
+    expect(tiktok).toContain('full-screen vertical 9:16 TikTok photo post')
     expect(tiktok).not.toContain('4:5')
   })
 
@@ -827,73 +820,52 @@ describe('AI creative generation', () => {
     // The centre crop from a taller provider canvas removes height only, so a
     // width bleed would wrongly narrow every composition.
     expect(geometry.discardedWidthPerSide).toBe('0%')
-    expect(prompt).toContain(`portrait ${geometry.providerRatio} canvas`)
+    expect(prompt).toContain(`you paint ${geometry.providerRatio}`)
     expect(prompt).toContain(`exactly ${geometry.finalPixels} (${geometry.finalRatio})`)
-    expect(prompt).toContain(
-      `The outer ${geometry.discardedHeightPerSide} of the height at the top and at the bottom is discarded bleed`,
-    )
-    expect(prompt).toContain(
-      `inside the central ${geometry.safeWidth} of the width and the central ${geometry.safeHeight} of the height`,
-    )
-    expect(prompt).toContain('No text may touch or approach an outer edge')
+    expect(prompt).toContain(`losing ${geometry.discardedHeightPerSide} of the height at the top and at the bottom`)
+    expect(prompt).toContain(`inside the central ${geometry.safeWidth} of the width and the central ${geometry.safeHeight} of the height`)
     expect(prompt).not.toContain('central 88%')
   })
 
-  it('ranks the slot visual direction above general design guidance', () => {
-    const prompt = monthlyImagePrompt(imagePromptInput())
-
-    expect(prompt).toContain('Instruction priority')
-    // Business guardrails already override everything else in this prompt.
-    expect(prompt).toContain('(0) the absolute restrictions set by this business')
-    expect(prompt).toContain('(1) the factual truth and identity of the source photograph')
-    expect(prompt).toContain('(2) the photo-specific art direction and unique visual direction')
-    expect(prompt).toContain('A general rule never overrides the visual direction')
-    expect(prompt).toContain('execution contract, not as inspiration')
-    expect(prompt).toContain('which zone is reserved for type')
-    expect(prompt).toContain('which zone stays as negative space')
-    expect(prompt).toContain('generic social-media composition is a failure')
+  it('sends one direction: only the branch the slot route asks for', () => {
+    const input = imagePromptInput()
+    const balanced = monthlyImagePrompt(input)
+    expect(balanced).toContain('Energy: balanced')
+    expect(balanced).not.toContain('Energy: bold')
+    expect(balanced).not.toContain('Energy: quiet')
+    expect(balanced).toContain('Approach: photograph first')
+    expect(balanced).not.toContain('graphic editorial')
+    const bold = monthlyImagePrompt({
+      ...input,
+      slot: { ...input.slot, visualRoute: { ...input.slot.visualRoute, energy: 'bold', approach: 'graphic_editorial' } },
+    })
+    expect(bold).toContain('Energy: bold')
+    expect(bold).toContain('Approach: graphic editorial')
+    expect(bold).not.toContain('Approach: photograph first')
   })
 
-  it('makes a dominant subject conditional on the slot direction', () => {
-    const prompt = monthlyImagePrompt(imagePromptInput())
-
-    expect(prompt).toContain('render the whole subject dominant only when the direction asks for')
-    expect(prompt).toContain('without enlarging the subject back into a full view')
-    expect(prompt).toContain('never add a second vehicle or product')
-    expect(prompt).toContain('a reflected or mirrored duplicate')
-    // The earlier blanket prominence rule contradicted every detail-crop slot.
-    expect(prompt).not.toContain('visually prominent enough to remain the focal subject')
+  it('stays a short brief instead of a list of competing rules', () => {
+    const words = monthlyImagePrompt(imagePromptInput()).split(/\s+/).length
+    expect(words).toBeLessThan(700)
   })
 
-  it('constrains copy fit, invented facts and repeated composition', () => {
-    const prompt = monthlyImagePrompt(imagePromptInput())
-
-    expect(prompt).toContain('complete and unabbreviated')
-    expect(prompt).toContain(
-      'If the call to action cannot be set completely, legibly and safely inside the safe region, leave it out of the image',
-    )
-    expect(prompt).toContain('the caption still carries it in full')
-    expect(prompt).toContain('at most two weights')
-    expect(prompt).toContain('never imply that a document, permit or condition is required')
-    expect(prompt).toContain('Never generate a new number plate')
-    expect(prompt).toContain('noise reduction and plausible non-material background extension remain allowed')
-    expect(prompt).toContain('Changed copy does not make a post distinct')
-    expect(prompt).toContain(
-      'a large headline across the top with the full subject along the bottom',
-    )
-    expect(prompt).toContain('Then silently verify, before returning')
-    expect(prompt).toContain('do not describe this check')
+  it('renders only the copy that exists and never a button', () => {
+    const input = imagePromptInput()
+    const full = monthlyImagePrompt(input)
+    expect(full).toContain(`"${input.creative.cta}"`)
+    expect(full).toContain('never a button, pill or badge')
+    expect(full).toContain('leave it out instead of cutting it')
+    const headlineOnly = monthlyImagePrompt({ ...input, creative: { ...input.creative, eyebrow: '', cta: '' } })
+    expect(headlineOnly).toContain(`the headline "${input.creative.headline}"`)
+    expect(headlineOnly).not.toContain('call to action "')
+    expect(headlineOnly).not.toContain('a small line')
   })
 
-  it('keeps added elements out of the reserved text zone', () => {
+  it('keeps the photograph true and invents nothing', () => {
     const prompt = monthlyImagePrompt(imagePromptInput())
-
-    expect(prompt).toContain(
-      'never place an added element where the type sits',
-    )
-    expect(prompt).toContain(
-      'A typographic gesture never grows until the real subject becomes secondary',
-    )
+    expect(prompt).toContain('never duplicated or reshaped')
+    expect(prompt).toContain('Never add text, prices, offers, logos, signs, documents, people or claims')
+    expect(prompt).toContain(sceneDressingRule)
   })
 
   it('asks the strategy and content stages for renderable direction and copy', () => {
@@ -915,15 +887,6 @@ describe('AI creative generation', () => {
       'You are an exacting independent creative director and fact reviewer.',
     )
     expect(monthlyInstructions.quality).toContain('non-factual checklist-style marks')
-  })
-
-  it('allows graphic composition while preserving the real primary subject', () => {
-    const prompt = monthlyImagePrompt(imagePromptInput())
-
-    expect(prompt).toContain('When the unique visual direction explicitly calls for a graphic composition')
-    expect(prompt).toContain('torn-paper edges')
-    expect(prompt).toContain('the real primary subject may be isolated and repositioned')
-    expect(prompt).toContain('do not synthesize another vehicle, product or person')
   })
 
   it('normalizes the AI result technically without applying a design preset', async () => {

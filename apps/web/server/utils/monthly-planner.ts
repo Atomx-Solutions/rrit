@@ -1990,7 +1990,6 @@ async function advanceMonthlyPlan(db: Pool, plan: PlanRow, timed: PlannerTimed) 
               ],
             }
           : undefined,
-        previousGeneratedPostCount: previousGeneratedAssets.length,
         revisionFeedback,
         guardrails: slotBrain.guardrails.map((guardrail) => guardrail.text),
         featured: slotFeatured(plan.evidence.brand.facts, slot.factIds, slotBrain.offer),
@@ -2005,16 +2004,11 @@ async function advanceMonthlyPlan(db: Pool, plan: PlanRow, timed: PlannerTimed) 
         prompt: imagePrompt,
         channel: slot.channel,
         reference: original.bytes,
-        styleReferences: previousPageStyle.contactSheet
-          ? [
-              { bytes: previousPageStyle.contactSheet },
-              ...(previousGeneratedContactSheet
-                ? [{ bytes: previousGeneratedContactSheet }]
-                : []),
-            ]
-          : previousGeneratedContactSheet
-            ? [{ bytes: previousGeneratedContactSheet }]
-            : undefined,
+        // Only the page's own posts go to the painter, as an example of its
+        // style. Earlier generated posts are not sent: an image model imitates
+        // whatever it is shown, so a "do not repeat these" sheet made every
+        // post look like the last. Variety comes from each slot's own route.
+        styleReferences: previousPageStyle.contactSheet ? [{ bytes: previousPageStyle.contactSheet }] : undefined,
       }))
       // The provider result is the complete design. Local processing only
       // normalizes the output and places the approved logo in a dynamically
