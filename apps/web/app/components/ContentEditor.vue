@@ -192,6 +192,20 @@ async function checkPost(scope: 'content' | 'publication' = 'content'): Promise<
     checking.value = false
   }
 }
+// The check result folds to two lines; the full reasoning opens on request.
+const reviewLong = 160
+const reviewOpen = ref(false)
+const reviewText = computed(() =>
+  (videoFindingsShown.value ? post.value?.video?.quality?.reasons.join(' ') : policyDescription(post.value?.policyReason, post.value?.channel)) || '',
+)
+const passedOpen = ref(false)
+const channelIcon = computed(() =>
+  form.channel === 'TikTok' ? 'i-simple-icons-tiktok' : form.channel === 'Instagram' ? 'i-lucide-instagram' : 'i-lucide-facebook',
+)
+const passedChecks = computed(() => validation.value?.checks.filter((check) => check.passed) || [])
+const shownChecks = computed(() =>
+  (validation.value?.checks || []).filter((check) => !check.passed || passedOpen.value),
+)
 async function publishNow() {
   if (!post.value || publishing.value) return
   publishing.value = true
@@ -459,21 +473,52 @@ const leaving = ref(false)
 let resolveLeave: ((allow: boolean) => void) | undefined
 const editable = computed(() => !post.value || ['draft', 'review'].includes(post.value.status))
 const workflowSteps = computed(() => [
-  { title: t('content.write'), value: 0, icon: 'i-lucide-pencil' },
+  { title: t('content.stepLook'), value: 0, icon: 'i-lucide-eye' },
   { title: t('content.check'), value: 1, icon: 'i-lucide-check-check' },
-  { title: t('content.chooseSchedule'), value: 2, icon: 'i-lucide-calendar-days' },
+  { title: t('content.stepPost'), value: 2, icon: 'i-lucide-send' },
 ])
 // A published post has been through every step, reposts included, so the
 // stepper moves past the last one and shows them all as done.
 const workflowStep = computed(() =>
   post.value?.status === 'published'
     ? workflowSteps.value.length
-    : post.value?.status === 'scheduled'
+    : post.value && ['scheduled', 'approved'].includes(post.value.status)
     ? 2
-    : post.value && ['review', 'approved'].includes(post.value.status)
+    : post.value?.status === 'review'
       ? 1
       : 0,
 )
+// The page walks look → check → post. Each status change of the post moves
+// it to the step that status belongs to; a new post opens on the form.
+const step = ref(Math.min(workflowStep.value, 2))
+const editing = ref(!post.value)
+watch(
+  () => post.value?.status,
+  () => {
+    step.value = Math.min(workflowStep.value, 2)
+    if (step.value > 0) editing.value = false
+  },
+)
+// On a wide screen the form sits beside the preview from the start; on a
+// phone the preview comes first and the form opens on request.
+const wide = ref(false)
+const showForm = computed(() => editing.value || wide.value)
+let wideQuery: MediaQueryList | undefined
+const onWide = (event: MediaQueryListEvent) => (wide.value = event.matches)
+onMounted(() => {
+  wideQuery = window.matchMedia('(min-width: 1024px)')
+  wide.value = wideQuery.matches
+  wideQuery.addEventListener('change', onWide)
+})
+onBeforeUnmount(() => wideQuery?.removeEventListener('change', onWide))
+async function continueToCheck() {
+  if (dirty.value) await save(false)
+  step.value = 1
+}
+async function finishEditing() {
+  if (dirty.value) await save(false)
+  editing.value = false
+}
 let timer: ReturnType<typeof setTimeout> | undefined
 async function save(silent = false) {
   clearTimeout(timer)
@@ -624,9 +669,17 @@ onBeforeUnmount(() => {
     <!-- The page's actions share one row with "Why this post?" instead of a
          header band of their own, on every screen size. -->
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <PostProvenance v-if="post?.aiProvenance" :post="post" :disabled="dirty || syncing" />
+      <UButton
+        :to="`${base}/content`"
+        variant="outline"
+        color="neutral"
+        size="sm"
+        icon="i-lucide-arrow-left"
+        :aria-label="t('nav.posts')"
+      />
       <div class="ml-auto flex items-center gap-2">
-        <span role="status" class="small muted hidden sm:inline">{{
+        <PostProvenance v-if="post?.aiProvenance" :post="post" :disabled="dirty || syncing" />
+        <span role="status" class="sr-only">{{
           saving
             ? t('content.saving')
             : dirty
@@ -637,11 +690,8 @@ onBeforeUnmount(() => {
                   ? t('content.savedOnServer')
                   : t('content.serverSaving')
         }}</span>
-        <UButton :to="`${base}/content`" variant="outline" color="neutral" size="sm" icon="i-lucide-arrow-left">{{
-          t('nav.posts')
-        }}</UButton>
         <UButton
-          v-if="editable"
+          v-if="editable && showForm"
           variant="outline"
           size="sm"
           :loading="saving"
@@ -653,19 +703,46 @@ onBeforeUnmount(() => {
       </div>
     </div>
     <UStepper
-      :model-value="workflowStep"
+      :model-value="post?.status === 'published' ? workflowSteps.length : step"
       :items="workflowSteps"
       disabled
       size="sm"
-      class="mb-8 max-w-2xl"
+      class="mb-8 w-full"
       :aria-label="t('content.editorSteps')"
     />
     <span class="sr-only" role="status"
       >{{ t('content.stepStatus', { step: Math.min(workflowStep + 1, workflowSteps.length), title: workflowSteps[Math.min(workflowStep, workflowSteps.length - 1)]?.title || '' }) }}</span
     >
-    <div class="editor-layout">
+    <!-- Step one shows the post as it will appear; the form opens only for
+         someone who wants to change it. -->
+    <div v-if="step === 0 && !showForm" class="mx-auto flex w-full max-w-sm flex-col gap-4">
+      <ChannelPreview
+        :channel="form.channel"
+        :name="data.brand.name"
+        :image="form.image"
+        :caption="form.caption"
+        :video-url="previewVideoUrl"
+      />
+      <div class="sticky bottom-0 z-10 -mx-4 flex gap-2 border-t border-default bg-default/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:p-0">
+        <UButton
+          v-if="editable"
+          color="neutral"
+          variant="outline"
+          icon="i-lucide-pencil"
+          class="flex-1 justify-center"
+          @click="editing = true"
+          >{{ t('content.editPostStep') }}</UButton
+        >
+        <UButton class="flex-1 justify-center" trailing-icon="i-lucide-arrow-right" @click="step = 1">{{
+          t('content.looksGood')
+        }}</UButton>
+      </div>
+    </div>
+    <!-- Editing keeps the form beside the preview; checking and posting are
+         one centred column, as wide as the steps above them. -->
+    <div v-else :class="step === 0 ? 'editor-layout' : 'grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]'">
       <div class="stack">
-        <UCard as="div" :ui="{ body: 'p-5 sm:p-6 flex flex-col gap-5' }" class="">
+        <UCard v-if="step === 0" as="div" :ui="{ body: 'p-5 sm:p-6 flex flex-col gap-5' }" class="">
           <div class="actions" style="justify-content: space-between">
             <h2>{{ t('content.contentDetails') }}</h2>
             <StatusBadge v-if="post" :status="post.status" />
@@ -737,9 +814,6 @@ onBeforeUnmount(() => {
                 :disabled="!editable || dirty || syncing"
                 @saved="creativeSaved"
               />
-              <!-- A video post keeps the photo its video was made from, and its
-                   video is made again through "Edit video with AI". -->
-              <PhotoUpload v-if="editable && !post?.video" @uploaded="form.image = $event" />
               <!-- A video never made yet is generated here; a failed one is tried
                    again as it was, or made anew through "Edit video with AI". -->
               <UButton
@@ -852,10 +926,52 @@ onBeforeUnmount(() => {
             >{{ t('content.managePhotos') }}</ULink
           >
         </UCard>
-        <UCard as="div" :ui="{ body: 'p-5 sm:p-6 flex flex-col gap-5' }" class="">
-          <h2>{{ t('content.preApprovalCheck') }}</h2>
+        <div v-if="step === 0 && post" class="flex justify-end">
           <UButton
-            v-if="post && post.status !== 'published'"
+            :icon="wide ? undefined : 'i-lucide-check'"
+            :trailing-icon="wide ? 'i-lucide-arrow-right' : undefined"
+            :loading="saving"
+            :disabled="syncing"
+            @click="wide ? continueToCheck() : finishEditing()"
+            >{{ wide ? t('content.looksGood') : t('content.doneEditing') }}</UButton
+          >
+        </div>
+        <UCard v-else as="div" :ui="{ body: 'p-5 sm:p-6 flex flex-col gap-5' }" class="">
+          <div class="flex items-center justify-between gap-2">
+            <h2>{{ step === 2 ? t('content.readyToPost') : t('content.preApprovalCheck') }}</h2>
+            <UButton
+              v-if="step === 1"
+              color="neutral"
+              variant="outline"
+              size="sm"
+              icon="i-lucide-arrow-left"
+              @click="step = 0"
+              >{{ t('common.back') }}</UButton
+            >
+          </div>
+          <div class="flex gap-3 rounded-lg border border-default p-3 lg:hidden">
+            <video
+              v-if="previewVideoUrl"
+              :src="previewVideoUrl"
+              muted
+              playsinline
+              class="size-16 shrink-0 rounded-md bg-elevated object-cover"
+            />
+            <img
+              v-else-if="form.image"
+              :src="form.image"
+              alt=""
+              class="size-16 shrink-0 rounded-md bg-elevated object-cover"
+            />
+            <div class="min-w-0">
+              <p class="flex items-center gap-1.5 text-xs text-muted">
+                <UIcon :name="channelIcon" class="size-3.5" />{{ form.channel }}
+              </p>
+              <p class="mt-1 line-clamp-2 text-sm">{{ form.caption }}</p>
+            </div>
+          </div>
+          <UButton
+            v-if="post && step === 1"
             variant="outline"
             color="neutral"
             icon="i-lucide-shield-check"
@@ -864,13 +980,21 @@ onBeforeUnmount(() => {
             @click="checkPost()"
             >{{ t('content.checkContent') }}</UButton
           >
+          <!-- Problems stay listed; the passed checks fold into one line. -->
           <ul v-if="validation" class="space-y-3" :aria-label="t('content.validationResult')">
-            <li v-for="check in validation.checks" :key="check.key" class="flex gap-2 text-sm">
+            <li v-for="check in shownChecks" :key="check.key" class="flex gap-2 text-sm">
               <UIcon
                 :name="check.passed ? 'i-lucide-circle-check' : check.advisory && !check.critical ? 'i-lucide-triangle-alert' : 'i-lucide-circle-x'"
                 :class="check.passed ? 'text-success' : check.advisory && !check.critical ? 'text-warning' : 'text-error'"
                 class="size-4 shrink-0 mt-0.5"
               /><span>{{ check.passed ? t('content.okPrefix') : check.advisory && !check.critical ? t('content.warningPrefix') : '' }}{{ validationMessage(check) }}</span>
+            </li>
+            <li v-if="passedChecks.length" class="flex items-center gap-2 text-sm">
+              <UIcon name="i-lucide-circle-check" class="size-4 shrink-0 text-success" />
+              <span>{{ t('content.checksPassed', { count: passedChecks.length }) }}</span>
+              <UButton variant="link" size="xs" class="px-0" @click="passedOpen = !passedOpen">{{
+                passedOpen ? t('common.showLess') : t('common.showMore')
+              }}</UButton>
             </li>
           </ul>
           <UAlert
@@ -934,9 +1058,17 @@ onBeforeUnmount(() => {
                   ? t('coverage.technicalPassed')
                   : t('coverage.manualReview')
             "
-            :description="videoFindingsShown ? post?.video?.quality?.reasons.join(' ') : policyDescription(post?.policyReason, post?.channel)"
+            :description="reviewText"
+            :ui="{ description: reviewOpen ? '' : 'line-clamp-2' }"
             :actions="videoFindingsShown ? [{ label: t('video.editWithAi'), icon: 'i-lucide-wand-sparkles', onClick: () => { videoEditOpen = true } }] : undefined"
-          /><ULink :to="`${base}/brand`" class="text-primary small"
+          /><UButton
+            v-if="post?.status !== 'published' && reviewText.length > reviewLong"
+            variant="link"
+            size="xs"
+            class="-mt-2 px-0"
+            @click="reviewOpen = !reviewOpen"
+            >{{ reviewOpen ? t('common.showLess') : t('common.showMore') }}</UButton
+          ><ULink :to="`${base}/brand`" class="text-primary small"
             >{{ t('content.businessFacts') }}</ULink
           >
           <UAlert
@@ -964,7 +1096,6 @@ onBeforeUnmount(() => {
           <div class="actions">
             <UButton
               v-if="!post || post.status === 'draft'"
-              variant="outline"
               icon="i-lucide-check"
               :disabled="!form.title || !form.caption || !confirmed || checking || publishBlocked || syncing || !!statusChanging"
               :loading="checking || statusChanging === 'approved'"
@@ -982,13 +1113,44 @@ onBeforeUnmount(() => {
                 >{{ t('content.returnDraft') }}</UButton
               ></template
             ><template v-if="post?.status === 'approved'"
-              ><UButton variant="outline" icon="i-lucide-send" :disabled="publishBlocked" @click="publishOpen = true"
-                >{{ form.channel === 'TikTok' ? t('content.sendToTikTok') : t('content.publishNow') }}</UButton
-              ><UButton variant="outline" icon="i-lucide-calendar-plus" :disabled="publishBlocked" @click="scheduleOpen = true"
-                >{{ t('content.schedulePost') }}</UButton
-              ><UButton color="neutral" variant="outline" :disabled="syncing || !!statusChanging" :loading="statusChanging === 'draft'" @click="setStatus('draft')"
-                >{{ t('content.reopenEditing') }}</UButton
-              ></template
+              ><div class="grid w-full gap-3 sm:grid-cols-3">
+                <UButton
+                  :disabled="publishBlocked"
+                  class="flex-col items-start gap-1 p-4 text-start"
+                  @click="scheduleOpen = true"
+                >
+                  <span class="flex items-center gap-2 text-sm font-semibold"
+                    ><UIcon name="i-lucide-calendar-plus" class="size-5" />{{ t('content.schedulePost') }}</span
+                  >
+                  <span class="text-xs font-normal opacity-90">{{ t('content.scheduleHint') }}</span>
+                </UButton>
+                <UButton
+                  variant="outline"
+                  :disabled="publishBlocked"
+                  class="flex-col items-start gap-1 p-4 text-start"
+                  @click="publishOpen = true"
+                >
+                  <span class="flex items-center gap-2 text-sm font-semibold"
+                    ><UIcon name="i-lucide-send" class="size-5" />{{
+                      form.channel === 'TikTok' ? t('content.sendToTikTok') : t('content.publishNow')
+                    }}</span
+                  >
+                  <span class="text-xs font-normal text-muted">{{ t('content.publishNowHint') }}</span>
+                </UButton>
+                <UButton
+                  color="neutral"
+                  variant="outline"
+                  :disabled="syncing || !!statusChanging"
+                  :loading="statusChanging === 'draft'"
+                  class="flex-col items-start gap-1 p-4 text-start"
+                  @click="setStatus('draft')"
+                >
+                  <span class="flex items-center gap-2 text-sm font-semibold"
+                    ><UIcon name="i-lucide-pencil" class="size-5" />{{ t('content.reopenEditing') }}</span
+                  >
+                  <span class="text-xs font-normal text-muted">{{ t('content.reopenHint') }}</span>
+                </UButton>
+              </div></template
             ><template v-if="post?.status === 'failed'"
               ><UButton
                 variant="outline"
@@ -1039,7 +1201,7 @@ onBeforeUnmount(() => {
           />
         </UCard>
       </div>
-      <aside class="stack lg:sticky lg:top-6">
+      <aside class="stack lg:sticky lg:top-6" :class="step > 0 && 'max-lg:!hidden'">
         <div class="actions" style="justify-content: space-between">
           <h2>{{ t('content.howItLooks') }}</h2>
           <UBadge variant="subtle" size="sm" class="">{{ t('preview.preview') }}</UBadge>
@@ -1060,6 +1222,7 @@ onBeforeUnmount(() => {
       v-model:open="publishOpen"
       :title="t('content.publishTitle', { channel: form.channel })"
       :description="t('content.publishDescription', { business: data.brand.name })"
+      :ui="{ content: 'sm:max-w-md' }"
     >
       <template #body
         ><div class="space-y-5">
@@ -1079,24 +1242,34 @@ onBeforeUnmount(() => {
               },
             ]"
           />
-          <ChannelPreview
-            :channel="form.channel"
-            :name="data.brand.name"
-            :image="form.image"
-            :caption="form.caption"
-            :video-url="previewVideoUrl"
-          /><UButton
-            block
-            variant="outline"
-            :loading="publishing"
-            :disabled="!canPublish"
-            @click="publishNow"
-            >{{ t('content.confirmPublishNow') }}</UButton
-          ><UButton block color="neutral" variant="ghost" @click="publishOpen = false"
-            >{{ t('common.cancel') }}</UButton
-          >
+          <!-- A short reminder of what goes out; the full preview is already
+               beside the editor. -->
+          <div class="flex gap-3 rounded-lg border border-default p-3">
+            <video
+              v-if="previewVideoUrl"
+              :src="previewVideoUrl"
+              muted
+              playsinline
+              class="size-20 shrink-0 rounded-md bg-elevated object-cover"
+            />
+            <img
+              v-else-if="form.image"
+              :src="form.image"
+              alt=""
+              class="size-20 shrink-0 rounded-md bg-elevated object-cover"
+            />
+            <p class="line-clamp-4 min-w-0 text-sm text-muted whitespace-pre-line">{{ form.caption }}</p>
+          </div>
         </div></template
       >
+      <template #footer>
+        <div class="flex w-full justify-end gap-2">
+          <UButton color="neutral" variant="outline" @click="publishOpen = false">{{ t('common.cancel') }}</UButton>
+          <UButton icon="i-lucide-send" :loading="publishing" :disabled="!canPublish" @click="publishNow">{{
+            t('content.confirmPublishNow')
+          }}</UButton>
+        </div>
+      </template>
     </UModal>
     <UModal
       v-model:open="unscheduleOpen"
@@ -1202,7 +1375,6 @@ onBeforeUnmount(() => {
     <UModal
       v-model:open="scheduleOpen"
       :title="t('content.addToCalendar')"
-      :description="t('content.scheduleTimezone', { timezone: data.preferences.timezone })"
       ><template #body
         ><UForm
           :state="{ schedule, automatic }"

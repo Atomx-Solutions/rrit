@@ -29,9 +29,6 @@ const channels = ref<string[]>([])
 const formats = ref<('video' | 'post')[]>([])
 const toggled = <T,>(list: T[], value: T) =>
   list.includes(value) ? list.filter((item) => item !== value) : [...list, value]
-const hasFilters = computed(
-  () => !!search.value.trim() || filter.value !== 'all' || channels.value.length > 0 || formats.value.length > 0,
-)
 function resetFilters() {
   search.value = ''
   filter.value = 'all'
@@ -53,9 +50,29 @@ const formatItems = computed(() => [
   { label: t('content.filterPosts'), value: 'post' as const, icon: 'i-lucide-image' },
   { label: t('content.filterVideos'), value: 'video' as const, icon: 'i-lucide-circle-play' },
 ])
-const networkIcons: Record<string, string> = { Facebook: 'i-lucide-facebook', Instagram: 'i-lucide-instagram' }
+const networkIcons: Record<string, string> = { Facebook: 'i-lucide-facebook', Instagram: 'i-lucide-instagram', TikTok: 'i-simple-icons-tiktok' }
 const networkItems = computed(() => [
   ...postSchema.shape.channel.options.map((value) => ({ label: value, value: value as string, icon: networkIcons[value] })),
+])
+const filterCount = computed(() => formats.value.length + channels.value.length)
+const filterMenu = computed(() => [
+  formatItems.value.map((item) => ({
+    ...item,
+    type: 'checkbox' as const,
+    checked: formats.value.includes(item.value),
+    onUpdateChecked: () => (formats.value = toggled(formats.value, item.value)),
+    onSelect: (event: Event) => event.preventDefault(),
+  })),
+  networkItems.value.map((item) => ({
+    ...item,
+    type: 'checkbox' as const,
+    checked: channels.value.includes(item.value),
+    onUpdateChecked: () => (channels.value = toggled(channels.value, item.value)),
+    onSelect: (event: Event) => event.preventDefault(),
+  })),
+  ...(filterCount.value
+    ? [[{ label: t('content.clearFilters'), icon: 'i-lucide-x', onSelect: resetFilters }]]
+    : []),
 ])
 const posts = computed(() =>
   data.value.posts.filter(
@@ -160,49 +177,22 @@ async function remove() {
           icon="i-lucide-search"
           :placeholder="t('content.searchPlaceholder')"
           :aria-label="t('content.searchPosts')"
-          class="min-w-0 basis-full sm:flex-1 sm:basis-auto"
+          class="min-w-0 flex-1"
         />
-        <div class="flex max-w-full shrink-0 flex-nowrap items-center gap-2 overflow-x-auto overflow-y-hidden pe-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] sm:pe-0" role="group" :aria-label="t('content.filters')">
+        <!-- Type and network sit behind one button, so the bar stays a search
+             and a single control on every screen. -->
+        <UDropdownMenu :items="filterMenu" :content="{ align: 'end' }" :ui="{ content: 'min-w-52' }">
           <UButton
-            v-for="item in formatItems"
-            :key="item.value"
-            :icon="item.icon"
-            size="sm"
-            :color="formats.includes(item.value) ? 'primary' : 'neutral'"
-            :variant="formats.includes(item.value) ? 'soft' : 'outline'"
-            class="shrink-0"
-            :aria-pressed="formats.includes(item.value)"
-            @click="formats = toggled(formats, item.value)"
-            >{{ item.label }}</UButton
-          >
-          <span class="mx-1 h-5 w-px shrink-0 self-center border-s border-default" aria-hidden="true" />
-          <UButton
-            v-for="item in networkItems"
-            :key="item.value"
-            :icon="item.icon"
-            size="sm"
-            :color="channels.includes(item.value) ? 'primary' : 'neutral'"
-            :variant="channels.includes(item.value) ? 'soft' : 'outline'"
-            class="shrink-0"
-            :aria-pressed="channels.includes(item.value)"
-            @click="channels = toggled(channels, item.value)"
-          >
-            <TikTokMark v-if="item.value === 'TikTok'" class="size-4" />{{ item.label }}
-          </UButton>
-          <UButton
-            v-if="hasFilters"
             color="neutral"
-            variant="soft"
-            size="sm"
-            icon="i-lucide-x"
-            :aria-label="t('content.clearFilters')"
-            class="shrink-0 whitespace-nowrap"
-            @click="resetFilters"
+            variant="outline"
+            icon="i-lucide-list-filter"
+            class="shrink-0"
+            :aria-label="t('content.filters')"
           >
-            <span class="hidden sm:inline">{{ t('content.clearFilters') }}</span>
-          </UButton
-          >
-        </div>
+            {{ t('content.filters') }}
+            <UBadge v-if="filterCount" size="sm" color="primary" variant="solid" class="ms-0.5 rounded-full">{{ filterCount }}</UBadge>
+          </UButton>
+        </UDropdownMenu>
         <div v-if="selected.length" class="flex items-center gap-2 sm:ms-auto">
           <UButton color="neutral" variant="outline" size="sm" @click="selected = []">{{ t('gallery.clearSelection') }}</UButton>
           <UButton color="error" variant="soft" size="sm" icon="i-lucide-trash-2" @click="openDelete"
