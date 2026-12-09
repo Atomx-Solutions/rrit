@@ -18,6 +18,7 @@ import { buildVideoOverlayLayers } from './image-processing'
 import { approvedVideoCopy, videoPostEvidence } from './video-quality'
 import { fitPhotoToChannel, requestOutpaint, reviewExtension } from './photo-fit'
 import { dressVideoScene } from './video-scene'
+import { designVideoCover } from './video-cover'
 import { directVideo, videoCrossfadeSeconds, videoLengthLimits } from './video-director'
 import { affordableVideoSeconds, estimatedVideoCredits, usdMicroEurRate } from './video-budget'
 import { directedTakes, videoChargeCredits } from './video-takes'
@@ -37,6 +38,10 @@ import { reviewVideoQuality, verifySamePhotographedSubject } from './video-subje
  * is told straight away. The monthly planner and the editor queue the same
  * way, so both get exactly the same work, charge and bookkeeping.
  */
+// How long a video's designed cover stays before it dissolves into the motion.
+const VIDEO_COVER_HOLD_SECONDS = 1.4
+const VIDEO_COVER_FADE_SECONDS = 0.6
+
 export async function queueVideoRender(userId: string, postId: string) {
   // Generation is the whole deliverable, so an unconfigured provider stops the
   // request before anything is reserved or recorded rather than falling back to
@@ -291,6 +296,21 @@ export async function renderQueuedVideo(job: ClaimedVideoRender) {
       // Placed in time once the shots are known.
       overlayImages: overlay.layers,
       overlayInput,
+      // A generated post opens on its own designed cover instead of the
+      // application's text overlay; a video prepared by hand has no approved
+      // design copy and keeps the overlay.
+      cover: creative
+        ? {
+            creative,
+            brand: {
+              name: workspace.brand.name,
+              industry: workspace.brand.industry,
+              audience: workspace.brand.audience,
+              color: brandPrimary,
+            },
+            logo: logoBytes || undefined,
+          }
+        : null,
     }
   }).catch(async (error) => {
     await failClaimedRender(job, 'render_failed')
@@ -389,6 +409,20 @@ export async function renderQueuedVideo(job: ClaimedVideoRender) {
     })
     // A render that stops before its first shot still settles the dressing.
     dressing.catch(() => undefined)
+    // The designed cover is painted from the dressed scene while the director
+    // and the shots work; it never holds the video up or fails it.
+    const coverDesign = snapshot.cover
+      ? dressing.then(() => timed('design_cover', () => designVideoCover({
+          photograph: snapshot.fitted!,
+          channel: snapshot.channel,
+          language: snapshot.locale,
+          brand: snapshot.cover!.brand,
+          creative: snapshot.cover!.creative,
+          post: { ...snapshot.director.post, title: snapshot.director.post.title || snapshot.director.post.hook },
+          guardrails: snapshot.director.guardrails,
+          logo: snapshot.cover!.logo,
+        }))).catch(() => null)
+      : Promise.resolve(null)
     const capabilities = await aiVideoCapabilities(snapshot.canvas)
     let limits = videoLengthLimits(capabilities.durations, process.env, 1 + extraFitted.length)
     // The video is planned within what the business can pay for: the model's
@@ -534,7 +568,11 @@ export async function renderQueuedVideo(job: ClaimedVideoRender) {
     const { result, storyboard, directionCostUsd } = takes
     // The director located the subject in the photograph, so the text is set
     // again in the free space beside it instead of over it.
-    if (storyboard?.subjectFrame)
+    const cover = await coverDesign
+    if (cover) {
+      fitCostUsd += cover.costUsd
+    }
+    else if (storyboard?.subjectFrame)
       snapshot.overlayImages = (await buildVideoOverlayLayers({ ...snapshot.overlayInput, avoid: storyboard.subjectFrame })).layers
     const { motion, shotStarts } = result
     const subjectWarning = result.subjectChanges.length
@@ -550,7 +588,8 @@ export async function renderQueuedVideo(job: ClaimedVideoRender) {
     const overlayStarts = shotStarts.length > 1
       ? [0.2, 0.7, finalStart + 0.4]
       : [0.05, 0.15, 0.4].map((share) => share * motionSeconds)
-    const overlays = snapshot.overlayImages.map((image, index) => ({
+    // The cover carries the design and the copy, so the motion stays clean.
+    const overlays = (cover ? [] : snapshot.overlayImages).map((image, index) => ({
       image,
       start: Math.min(overlayStarts[Math.min(index, overlayStarts.length - 1)]!, Math.max(0, motionSeconds - 1)),
     }))
@@ -561,6 +600,7 @@ export async function renderQueuedVideo(job: ClaimedVideoRender) {
       motion,
       target: snapshot.canvas,
       overlays,
+      ...(cover ? { cover: { image: cover.bytes, hold: VIDEO_COVER_HOLD_SECONDS, fade: VIDEO_COVER_FADE_SECONDS } } : {}),
     }))
     // Frames of the finished video, read by both the music and the review.
     const frames = await timed('extract_frames', () => extractVideoFrames(bytes, [0.1, 0.4, 0.7, 0.95]))

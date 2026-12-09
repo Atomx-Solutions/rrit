@@ -1854,7 +1854,9 @@ async function advanceMonthlyPlan(db: Pool, plan: PlanRow, timed: PlannerTimed) 
           research: { sources: research.sources },
           previousPosts: earlier.rows,
           previousGeneratedPostCount: previousGeneratedAssets.length,
-          styleProfile: previousPageStyle.profile || editorial.styleProfile,
+          // Only a connected page has a style to follow; a profile the planner
+          // invented for the plan would give every post the same look.
+          styleProfile: previousPageStyle.profile,
           previousPageStyle: {
             examples: previousPageStyle.examples,
             historySummary: previousPageStyle.historySummary,
@@ -1977,7 +1979,9 @@ async function advanceMonthlyPlan(db: Pool, plan: PlanRow, timed: PlannerTimed) 
         slot,
         creative: content.creative,
         logoAvailable: Boolean(brandLogo),
-        styleProfile: previousPageStyle.profile || editorial.styleProfile,
+        // Only a connected page has a style to follow; a profile the planner
+        // invented for the plan would give every post the same look.
+        styleProfile: previousPageStyle.profile,
         previousPageStyle: previousPageStyle.contactSheet
           ? {
               exampleCount: previousPageStyle.examples.length,
@@ -2040,7 +2044,9 @@ async function advanceMonthlyPlan(db: Pool, plan: PlanRow, timed: PlannerTimed) 
           content,
           previousPosts: earlier.rows,
           previousGeneratedPostCount: previousGeneratedAssets.length,
-          styleProfile: previousPageStyle.profile || editorial.styleProfile,
+          // Only a connected page has a style to follow; a profile the planner
+          // invented for the plan would give every post the same look.
+          styleProfile: previousPageStyle.profile,
           previousPageStyle: {
             examples: previousPageStyle.examples,
             referenceCount: previousPageStyle.referenceCount,

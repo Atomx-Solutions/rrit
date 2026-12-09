@@ -1686,10 +1686,10 @@ export function monthlyImagePrompt(input: {
   ].filter(Boolean)
   const logoCorner = !input.creative.logoZone || input.creative.logoZone === 'auto' ? 'top right' : input.creative.logoZone.replace('-', ' ')
   const energy = route?.energy === 'bold'
-    ? 'Energy: bold. One short phrase may be set very large and woven into the depth of the scene, but the real subject stays the hero.'
+    ? 'Energy: bold. The headline is a giant typographic gesture that dominates the frame and is woven into the depth of the scene, while the real subject stays sharp and recognisable.'
     : route?.energy === 'quiet'
-      ? 'Energy: quiet. Small, calm editorial type with plenty of air; the photograph carries the post.'
-      : 'Energy: balanced. Type clearly readable but never louder than the photograph.'
+      ? 'Energy: quiet. A refined editorial hierarchy with plenty of air, still unmistakably designed, never plain.'
+      : 'Energy: confident. Type and photograph share the stage: the headline is large, heavy and impossible to miss, the photograph is the hero image.'
   const approach = route?.approach === 'graphic_editorial'
     ? 'Approach: graphic editorial. You may isolate the real subject and set it on a designed background (paper, colour fields, lines, simple shapes). That background must read as design, never as a real place, document or sign.'
     : 'Approach: photograph first. It must look like a real, well-made photograph of this business, with the type sitting naturally in it.'
@@ -1715,7 +1715,8 @@ export function monthlyImagePrompt(input: {
       ? [`This page's own style, to stay recognisable as the same business: ${input.styleProfile ? JSON.stringify(input.styleProfile) : 'see the attached page examples'}. Use its colours, type feel and photo treatment; do not copy any earlier post's layout or words.${previousPageStyle ? ` The attached sheet shows ${previousPageStyle.exampleCount} of its real posts as style examples.` : ''}`]
       : []),
     ...(brand.color ? [`Brand colour ${brand.color}, used as an accent, not a full-canvas overlay.`] : []),
-    `Text in the image, exactly as written, in correct ${languageName} spelling and nothing else: ${copy.join('; ')}. One clean sans-serif, at most two weights, readable on a phone. If a line cannot fit cleanly, leave it out instead of cutting it. A call to action is plain type, never a button, pill or badge.`,
+    'Design it like the art director of a top social-media agency, so it looks premium, intentional and made for this brand, never like a plain photo with a caption. Choose a bold, characterful type that suits the brand (a heavy display, condensed or modern serif face is welcome when it fits), set the headline with real scale and tight leading, and use the brand colour with confidence for the headline, an accent or a graphic element. Every post should feel like a designed piece of the brand campaign.',
+    `Text in the image, exactly as written, in correct ${languageName} spelling and nothing else: ${copy.join('; ')}. At most two typefaces, readable on a phone. If a line cannot fit cleanly, leave it out instead of cutting it.`,
     'Stay true to the photograph: keep real people, products, rooms and objects as they are, never duplicated or reshaped. Retouch it like a professional (light, colour, sharpness, clutter), keeping textures natural.',
     sceneDressingRule,
     'Never add text, prices, offers, logos, signs, documents, people or claims that were not supplied here.',
