@@ -138,7 +138,6 @@ watch(
   },
   { immediate: true },
 )
-watch(focusTarget, (target) => { void focusRequiredField(target) }, { immediate: true })
 const leaveOpen = ref(false)
 let resolveLeave: ((allow: boolean) => void) | undefined
 const schema = z.object({
@@ -248,6 +247,9 @@ const visibleFacts = computed(() =>
 const editingFactId = ref<string | null>(null)
 const editingIndex = computed(() => form.facts.findIndex((fact) => fact.id === editingFactId.value))
 const editingFact = computed(() => form.facts[editingIndex.value])
+// Runs once everything it touches (the fact tabs and editor) exists: an
+// immediate run earlier hit factFilter before it was declared.
+watch(focusTarget, (target) => { void focusRequiredField(target) }, { immediate: true })
 const factModalOpen = computed({
   get: () => !!editingFact.value,
   set: (open: boolean) => {
