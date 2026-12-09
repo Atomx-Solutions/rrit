@@ -134,7 +134,7 @@ async function copyCaption() {
     v-model:open="viewerOpen"
     fullscreen
     :title="viewerPost?.title || t('content.postPhotoViewer')"
-    :description="t('content.postPhotoViewerDescription')"
+    :description="t(viewerVideoUrl ? 'content.postVideoViewerDescription' : 'content.postPhotoViewerDescription')"
     :ui="{ body: 'flex min-h-0 flex-1 flex-col p-3 sm:p-4' }"
   >
     <template #body>
@@ -146,7 +146,9 @@ async function copyCaption() {
              the controls sit beside it, rather than a dark panel being drawn
              across the width of the screen. -->
         <div class="relative flex min-h-0 flex-1 items-center justify-center gap-3 sm:gap-5">
+          <!-- With one post there is nowhere to move: no arrows, counter or strip. -->
           <UButton
+            v-if="props.posts.length > 1"
             color="neutral"
             variant="ghost"
             class="absolute left-3 top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/40 text-white backdrop-blur-sm hover:bg-black/60 hover:text-white sm:left-5"
@@ -183,6 +185,7 @@ async function copyCaption() {
             />
           </div>
           <UButton
+            v-if="props.posts.length > 1"
             color="neutral"
             variant="ghost"
             class="absolute right-3 top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/40 text-white backdrop-blur-sm hover:bg-black/60 hover:text-white sm:right-5"
@@ -191,13 +194,13 @@ async function copyCaption() {
             @click="moveViewer(1)"
           />
         </div>
-        <p class="-mt-1 text-center text-sm text-muted">{{ viewerIndex + 1 }} / {{ props.posts.length }}</p>
+        <p v-if="props.posts.length > 1" class="-mt-1 text-center text-sm text-muted">{{ viewerIndex + 1 }} / {{ props.posts.length }}</p>
         <div class="flex items-center gap-4">
           <!-- p-1/-m-1: the selected thumbnail draws its ring outside its box, and
                a scroll container clips anything outside its padding box. The
                padding gives the ring room, the negative margin keeps the strip
                aligned with the rest. -->
-          <div ref="viewerStrip" class="flex min-w-0 flex-1 gap-2 overflow-x-auto p-1 -m-1">
+          <div ref="viewerStrip" class="flex min-w-0 flex-1 gap-2 overflow-x-auto p-1 -m-1" :class="props.posts.length < 2 && 'invisible'">
             <UButton
               v-for="(post, index) in props.posts"
               :key="post.id"

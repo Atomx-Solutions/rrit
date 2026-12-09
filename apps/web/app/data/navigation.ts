@@ -8,13 +8,13 @@ export const navigation = [
   {
     label: 'nav.posts',
     path: 'content',
-    icon: 'i-lucide-panels-top-left',
+    icon: 'i-lucide-layout-list',
     group: 'workspace',
   },
   {
     label: 'nav.monthlyPlanner',
     path: 'monthly-planner',
-    icon: 'i-lucide-sparkles',
+    icon: 'i-lucide-calendar-cog',
     group: 'workspace',
   },
   { label: 'nav.calendar', path: 'calendar', icon: 'i-lucide-calendar-days', group: 'workspace' },

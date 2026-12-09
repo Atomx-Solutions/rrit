@@ -72,7 +72,7 @@ export function useNotifications() {
       const action = lowCreditAction(snapshot?.lowCredit?.hasActivePackage)
       list.push({
         key: 'low-credit',
-        icon: 'i-lucide-coins',
+        icon: 'i-lucide-zap',
         tone: 'warning',
         title: t('lowCredit.title', { credits: Number(credits ?? 0) }),
         description: action === 'request-package'
@@ -105,9 +105,11 @@ export function useNotifications() {
         to: `${base.value}/billing`,
         signature: trial.expiresAt || 'trial',
       })
-    // Counted the way the posts list files them: a post whose video failed is
-    // listed with the failed posts, not as awaiting approval.
-    const awaiting = data.value.posts.filter((post) => post.status === 'review' && post.video?.status !== 'failed').length
+    // Counted like the planner and overview: a draft or a post sent for
+    // approval waits for the business, unless its video failed.
+    const awaiting = data.value.posts.filter(
+      (post) => ['draft', 'review'].includes(post.status) && post.video?.status !== 'failed',
+    ).length
     if (awaiting)
       list.push({
         key: 'approvals',
@@ -115,7 +117,7 @@ export function useNotifications() {
         tone: 'primary',
         title: t('nav.approvalPosts'),
         description: t('nav.approvalPostsDescription', { count: awaiting }),
-        to: `${base.value}/content?status=review`,
+        to: `${base.value}/content`,
         signature: String(awaiting),
       })
     // Show an independent alert for each channel that has been checked and

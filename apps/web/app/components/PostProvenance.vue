@@ -6,6 +6,9 @@ const props = defineProps<{ post: Post; disabled?: boolean }>()
 const { t, locale } = useI18n()
 const { initLive } = useWorkspace()
 const open = ref(false)
+// Reasons longer than about two lines of the panel are folded.
+const longText = 140
+const expanded = ref<string[]>([])
 const reviewing = ref(false)
 const loadingLatest = ref(false)
 const problem = ref('')
@@ -152,9 +155,18 @@ async function review() {
               >
                 <UIcon :name="item.icon" class="size-4" />
               </div>
-              <div>
+              <div class="min-w-0">
                 <h4 class="text-sm font-medium">{{ item.title }}</h4>
-                <p class="mt-1 text-sm leading-6 text-muted">{{ item.text }}</p>
+                <!-- One idea per reason at a glance; the rest opens on request. -->
+                <p class="mt-1 text-sm leading-6 text-muted" :class="!expanded.includes(item.title) && 'line-clamp-2'">{{ item.text }}</p>
+                <UButton
+                  v-if="item.text.length > longText"
+                  variant="link"
+                  size="xs"
+                  class="mt-0.5 px-0"
+                  @click="expanded = expanded.includes(item.title) ? expanded.filter((title) => title !== item.title) : [...expanded, item.title]"
+                  >{{ expanded.includes(item.title) ? t('common.showLess') : t('common.showMore') }}</UButton
+                >
               </div>
             </div>
             <div v-if="post.aiProvenance.hashtags?.length" class="flex flex-wrap gap-2">

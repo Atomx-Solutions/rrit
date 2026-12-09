@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { NavigationMenuItem } from '@nuxt/ui'
 import { navigation } from '~/data/navigation'
+import { monthlyPlannerPath } from '~/utils/creation-route'
+import { contentActivityDate } from '~/utils/content-activity'
 import { dashboardKey } from '~/utils/dashboard'
 import { emptyWorkspace } from '~~/shared/utils/empty-workspace'
 const { data, base, ready, context, conflict, reload, exportData } = useWorkspace()
@@ -39,7 +41,6 @@ const {
   items: notificationItems,
   unread: unreadCount,
   markRead,
-  toggleRead,
   markAllRead,
   remove: removeNotification,
   removeAll,
@@ -126,6 +127,8 @@ watch(sidebarOpen, (open) => {
   }
 })
 const searchOpen = ref(false)
+// One or several of something, each worded in its own language.
+const counted = (key: string, count: number) => t(`${key}${count === 1 ? 'One' : 'Many'}`, { count })
 const notificationsOpen = ref(false)
 provide(dashboardKey, { sidebarOpen, notificationsOpen })
 // The command palette and notification drawer are closed on load. Mounting
@@ -219,7 +222,7 @@ const menu = computed<NavigationMenuItem[]>(() => [
     ['monthly-planner', 'content', 'calendar', 'templates', 'gallery'],
     true,
   ),
-  section('nav.channels', 'i-lucide-store', ['brand', 'social-posts'], true),
+  section('nav.channels', 'i-lucide-briefcase-business', ['brand', 'social-posts'], true),
 ])
 const footerMenu = computed<NavigationMenuItem[]>(() => [
   section('nav.administration', 'i-lucide-settings', ['billing', 'settings'], true),
@@ -236,46 +239,64 @@ const businessMenu = computed(() => [
   ],
 ])
 const profileMenu = computed(() => [
-  [
-    { label: data.value.preferences.name, type: 'label' as const },
-    { label: t('nav.myProfile'), icon: 'i-lucide-user-round', to: `${base.value}/settings` },
-    { label: t('nav.stepHelp'), icon: 'i-lucide-circle-help', onSelect: openHelp },
-    { label: t('nav.feedback'), icon: 'i-lucide-message-square-heart', onSelect: openFeedback },
-  ],
+  // Who is signed in, then what belongs to the account. Help and feedback
+  // already sit in the sidebar, so they are not repeated here.
+  [{ label: data.value.preferences.name, type: 'label' as const, slot: 'account' as const }],
+  [{ label: t('nav.myProfile'), icon: 'i-lucide-user-round', to: `${base.value}/settings` }],
   [
     {
       label: t('nav.signOut'),
       icon: 'i-lucide-log-out',
+      color: 'error' as const,
       onSelect: signOut,
     },
   ],
 ])
-const commands = computed(() => [
-  {
+const searchTerm = ref('')
+// Pages a business opens most; the rest appear once something is typed.
+const everydayPages = ['content', 'monthly-planner', 'calendar', 'brand']
+const recentPostCount = 5
+function go(to: string) {
+  searchOpen.value = false
+  void navigateTo(to)
+}
+const pageItem = (n: (typeof navigation)[number]) => ({
+  label: t(n.label),
+  icon: n.icon,
+  onSelect: () => go(`${base.value}/${n.path}`),
+})
+// A post is recognised by its picture, with where it stands and where it goes.
+const postItem = (p: (typeof data.value.posts)[number]) => ({
+  label: p.title,
+  ...(p.image ? { avatar: { src: p.image, alt: '', ui: { root: 'rounded-md' } } } : { icon: 'i-lucide-file-text' }),
+  suffix: `${['draft', 'review'].includes(p.status) ? t('overview.awaitingApproval') : t(`status.${p.status}`)} · ${p.channel}`,
+  onSelect: () => go(`${base.value}/content/${p.id}`),
+})
+const commands = computed(() => {
+  const typing = !!searchTerm.value.trim()
+  const actions = {
+    id: 'actions',
+    label: t('nav.quickActions'),
+    items: [
+      { label: t('nav.createWithAi'), icon: 'i-lucide-plus', onSelect: () => go(monthlyPlannerPath(base.value)) },
+      { label: t('nav.uploadPhotos'), icon: 'i-lucide-image-up', onSelect: () => go(`${base.value}/gallery`) },
+    ],
+  }
+  const pages = {
     id: 'pages',
     label: t('nav.whereToGo'),
-    items: navigation.map((n) => ({
-      label: t(n.label),
-      icon: n.icon,
-      onSelect: () => {
-        searchOpen.value = false
-        navigateTo(`${base.value}/${n.path}`)
-      },
-    })),
-  },
-  {
+    items: (typing ? navigation : navigation.filter((n) => everydayPages.includes(n.path))).map(pageItem),
+  }
+  const recent = [...data.value.posts].sort((x, y) =>
+    (contentActivityDate(y) || '').localeCompare(contentActivityDate(x) || ''),
+  )
+  const posts = {
     id: 'posts',
-    label: t('nav.yourPosts'),
-    items: data.value.posts.map((p) => ({
-      label: p.title,
-      icon: 'i-lucide-file-text',
-      onSelect: () => {
-        searchOpen.value = false
-        navigateTo(`${base.value}/content/${p.id}`)
-      },
-    })),
-  },
-])
+    label: typing ? t('nav.yourPosts') : t('nav.recentPosts'),
+    items: (typing ? recent : recent.slice(0, recentPostCount)).map(postItem),
+  }
+  return [actions, pages, posts].filter((group) => group.items.length)
+})
 // Close the phone menu the moment a link is tapped, not once the next page has
 // finished loading, so the tap gets an immediate response.
 const removeNavigationGuard = useRouter().beforeEach((to, from) => {
@@ -310,7 +331,7 @@ onBeforeUnmount(removeNavigationGuard)
           },
         }"
         :ui="{
-          root: '[--sidebar-width:12.5rem] [--sidebar-width-icon:3.25rem]',
+          root: '[--sidebar-width:14rem] [--sidebar-width-icon:3.25rem]',
           gap: 'duration-120',
           container: 'h-full duration-120',
           inner: 'bg-elevated/25 divide-transparent',
@@ -378,7 +399,9 @@ onBeforeUnmount(removeNavigationGuard)
             :aria-label="t('nav.searchWorkspace')"
             color="neutral"
             variant="outline"
-            class="shrink-0"
+            size="md"
+            class="shrink-0 font-normal text-muted"
+            :ui="{ label: 'font-normal' }"
           />
           <UNavigationMenu
             :key="state"
@@ -390,8 +413,8 @@ onBeforeUnmount(removeNavigationGuard)
             highlight
             :aria-label="t('nav.main')"
             :ui="{
-              link: 'min-h-8 pointer-coarse:min-h-10 px-2 rounded-md text-xs after:w-[3px]',
-              linkLeadingIcon: 'size-3.5',
+              link: 'min-h-9 pointer-coarse:min-h-10 px-2 rounded-md text-sm font-normal after:w-[3px]',
+              linkLeadingIcon: 'size-4',
               linkLabel: state === 'collapsed' ? 'block sr-only' : undefined,
             }"
           />
@@ -409,19 +432,31 @@ onBeforeUnmount(removeNavigationGuard)
             :aria-label="t('nav.settingsHelp')"
             class="mt-auto"
             :ui="{
-              link: 'min-h-8 pointer-coarse:min-h-10 px-2 rounded-md text-xs after:w-[3px]',
-              linkLeadingIcon: 'size-3.5',
+              link: 'min-h-9 pointer-coarse:min-h-10 px-2 rounded-md text-sm font-normal after:w-[3px]',
+              linkLeadingIcon: 'size-4',
               linkLabel: state === 'collapsed' ? 'block sr-only' : undefined,
             }"
           />
         </template>
         <template #footer="{ state }">
+          <!-- Light or dark sits beside the account as a bare icon: its sun or
+               moon says what it does, and the page header stays for the page. -->
+          <div class="flex w-full items-center gap-1" :class="state === 'collapsed' ? 'flex-col' : ''">
           <UDropdownMenu
             v-if="navContentReady"
             :items="profileMenu"
             :content="{ align: 'center', side: 'top', collisionPadding: 12 }"
-            :ui="{ content: 'w-(--reka-dropdown-menu-trigger-width) min-w-48' }"
+            :ui="{ content: 'w-60' }"
           >
+            <template #account>
+              <div class="flex min-w-0 items-center gap-2.5 py-1">
+                <UAvatar :alt="data.preferences.name" size="sm" />
+                <div class="min-w-0">
+                  <p class="truncate text-sm font-medium text-highlighted">{{ data.preferences.name }}</p>
+                  <p class="truncate text-xs font-normal text-muted">{{ data.preferences.email }}</p>
+                </div>
+              </div>
+            </template>
             <UButton
               color="neutral"
               variant="ghost"
@@ -431,9 +466,11 @@ onBeforeUnmount(removeNavigationGuard)
               :trailing-icon="state === 'collapsed' ? undefined : 'i-lucide-chevrons-up-down'"
               block
               class="data-[state=open]:bg-elevated overflow-hidden"
-              :ui="{ label: 'flex-1 text-left truncate', trailingIcon: 'text-dimmed ms-auto' }"
+              :ui="{ label: 'flex-1 text-left truncate text-sm font-medium', trailingIcon: 'text-dimmed ms-auto' }"
             />
           </UDropdownMenu>
+          <UColorModeButton :aria-label="t('dashboard.changeAppearance')" color="neutral" variant="ghost" class="shrink-0" />
+          </div>
         </template>
       </USidebar>
       <main id="main" tabindex="-1" class="flex min-w-0 flex-1 overflow-hidden"><slot /></main>
@@ -441,81 +478,92 @@ onBeforeUnmount(removeNavigationGuard)
     <UDashboardSearch
       v-if="searchMounted"
       v-model:open="searchOpen"
+      v-model:search-term="searchTerm"
       :groups="commands"
       :color-mode="false"
       :fuse="{ fuseOptions: { threshold: 0.25, ignoreLocation: true } }"
       :placeholder="t('nav.searchPages')"
-    />
+      :title="t('nav.search')"
+      :description="t('nav.searchWorkspace')"
+      :ui="{ modal: 'h-auto max-h-[80dvh] sm:h-auto sm:max-h-[28rem]' }"
+      :command-palette="{ ui: { input: '[&>input]:text-sm', empty: 'py-8 text-sm', itemLabel: 'text-sm' } }"
+    >
+    </UDashboardSearch>
     <USlideover
       v-if="notificationsMounted"
       v-model:open="notificationsOpen"
       :title="t('nav.notifications')"
       :description="t('nav.notificationsDescription')"
-      ><template #body>
-        <!-- Like a mail inbox: an unread notice is bold with a closed envelope,
-             a read one is quiet with an open one. The envelope toggles it,
-             the bin removes it; tapping the row opens where it leads. -->
-        <div v-if="notificationItems.length" class="space-y-2">
-          <div class="flex items-center justify-end gap-1">
-            <UButton color="neutral" variant="ghost" size="xs" icon="i-lucide-mail-open" :disabled="!unreadCount" @click="markAllRead">{{ t('nav.markAllRead') }}</UButton>
-            <UButton color="error" variant="ghost" size="xs" icon="i-lucide-trash-2" @click="removeAll">{{ t('nav.clearAll') }}</UButton>
+      :ui="{ content: 'max-w-md', body: 'p-0 sm:p-0' }"
+      >      <template #body>
+        <!-- Unread notices carry a dot and bold title; the row opens where it
+             leads and marks it read. Removing one is a small cross, shown on
+             hover with a mouse and always on touch. -->
+        <div v-if="notificationItems.length" class="flex h-full flex-col">
+          <div class="flex items-center justify-between gap-3 border-b border-default px-5 py-2.5 text-sm">
+            <span class="text-muted">{{ unreadCount ? counted('nav.unread', unreadCount) : t('nav.allRead') }}</span>
+            <UButton v-if="unreadCount" color="neutral" variant="link" size="sm" class="px-0" @click="markAllRead">{{
+              t('nav.markAllRead')
+            }}</UButton>
           </div>
-          <div class="-mx-2 divide-y divide-default">
-            <div
+          <ul class="divide-y divide-default">
+            <li
               v-for="note in notificationItems"
               :key="note.key"
-              class="group flex items-center gap-1 rounded-lg px-2 py-3 hover:bg-elevated/60"
+              class="group relative flex items-start gap-3 px-5 py-4 hover:bg-elevated/50"
             >
+              <span
+                class="absolute left-2 top-[30px] size-1.5 rounded-full"
+                :class="note.read ? 'bg-transparent' : 'bg-primary'"
+                aria-hidden="true"
+              />
+              <span
+                class="icon-tile size-10"
+                :class="note.channel ? '' : {
+                  'text-error': note.tone === 'error',
+                  'text-warning': note.tone === 'warning',
+                  'text-primary': note.tone === 'primary',
+                  'text-toned': note.tone === 'neutral',
+                }"
+              >
+                <FacebookLogo v-if="note.channel === 'Facebook'" class="size-5" />
+                <InstagramLogo v-else-if="note.channel === 'Instagram'" class="size-5" />
+                <TikTokLogo v-else-if="note.channel === 'TikTok'" class="size-5" />
+                <UIcon v-else :name="note.icon" class="size-[18px]" />
+              </span>
               <ULink
                 :to="note.to"
-                class="flex min-w-0 flex-1 items-start gap-3"
+                class="min-w-0 flex-1 after:absolute after:inset-0"
                 @click="markRead(note); note.request && requestPackage(note.request); notificationsOpen = false"
               >
-                <span
-                  class="flex size-9 shrink-0 items-center justify-center rounded-lg"
-                  :class="note.channel ? '' : note.read ? 'bg-elevated text-muted' : {
-                    'bg-error/10 text-error': note.tone === 'error',
-                    'bg-warning/10 text-warning': note.tone === 'warning',
-                    'bg-primary/10 text-primary': note.tone === 'primary',
-                    'bg-elevated text-muted': note.tone === 'neutral',
-                  }"
-                >
-                  <FacebookLogo v-if="note.channel === 'Facebook'" class="size-5" />
-                  <InstagramLogo v-else-if="note.channel === 'Instagram'" class="size-5" />
-                  <TikTokLogo v-else-if="note.channel === 'TikTok'" class="size-5" />
-                  <UIcon v-else :name="note.icon" class="size-4" />
-                </span>
-                <span class="min-w-0 flex-1">
-                  <span class="flex items-center gap-2 text-sm" :class="note.read ? 'text-muted' : 'font-semibold text-highlighted'">
-                    <span v-if="!note.read" class="size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
-                    {{ note.title }}
-                  </span>
-                  <span class="mt-0.5 block text-xs text-muted">{{ note.description }}</span>
-                </span>
+                <span class="block text-sm" :class="note.read ? 'text-toned' : 'font-semibold text-highlighted'">{{
+                  note.title
+                }}</span>
+                <span class="mt-0.5 block text-sm text-muted leading-snug">{{ note.description }}</span>
               </ULink>
-              <UButton
-                :color="note.read ? 'neutral' : 'primary'"
-                variant="ghost"
-                size="xs"
-                :icon="note.read ? 'i-lucide-mail-open' : 'i-lucide-mail'"
-                :aria-label="note.read ? t('nav.markUnread') : t('nav.markRead')"
-                @click="toggleRead(note)"
-              />
               <UButton
                 color="neutral"
                 variant="ghost"
                 size="xs"
-                icon="i-lucide-trash-2"
-                class="hover:text-error"
+                icon="i-lucide-x"
+                class="relative z-1 -mr-1 opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 focus-visible:opacity-100"
                 :aria-label="t('nav.removeNotification')"
                 @click="removeNotification(note)"
               />
-            </div>
+            </li>
+          </ul>
+          <div class="mt-auto border-t border-default px-5 py-3">
+            <UButton color="neutral" variant="link" size="sm" class="px-0 text-muted hover:text-error" @click="removeAll">{{
+              t('nav.clearAll')
+            }}</UButton>
           </div>
         </div>
-        <div v-else class="flex flex-col items-center gap-2 py-10 text-center">
-          <UIcon name="i-lucide-bell-off" class="size-6 text-muted" />
-          <p class="text-sm text-muted">{{ t('nav.noNotifications') }}</p>
+        <div v-else class="flex flex-col items-center px-6 py-16 text-center">
+          <span class="icon-tile size-12">
+            <UIcon name="i-lucide-bell" class="size-5" />
+          </span>
+          <p class="mt-4 text-sm font-medium text-highlighted">{{ t('nav.noNotifications') }}</p>
+          <p class="mt-1 text-sm text-muted">{{ t('nav.noNotificationsText') }}</p>
         </div>
       </template
       ></USlideover

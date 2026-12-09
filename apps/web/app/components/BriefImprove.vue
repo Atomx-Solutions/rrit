@@ -79,8 +79,7 @@ function use() {
           <span class="truncate">{{ t('onboarding.improveFailedShort') }}</span>
         </span>
       </UTooltip>
-      <span v-if="paid" class="text-xs text-muted">{{ t('brand.improveUsesCredits') }}</span>
-      <span v-else-if="remaining !== null" class="text-xs text-muted">
+      <span v-if="!paid && remaining !== null" class="text-xs text-muted">
         {{ usedUp ? t('onboarding.improveUsedUp') : t('onboarding.improveRemaining', { count: remaining }) }}
       </span>
       <UTooltip :text="tooShort ? t('onboarding.improveWriteFirst') : t('onboarding.improveHint')">
@@ -91,6 +90,8 @@ function use() {
           color="neutral"
           variant="outline"
           icon="i-lucide-sparkles"
+          :trailing-icon="paid ? 'i-lucide-zap' : undefined"
+          :aria-label="paid ? `${t('onboarding.improveWithAi')} · ${t('brand.improveUsesCredits')}` : undefined"
           :loading="busy"
           :disabled="tooShort || usedUp"
           @click="requestImprove"

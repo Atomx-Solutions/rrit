@@ -124,7 +124,7 @@ watch(rights, (confirmed) => {
   <UModal
     v-if="open"
     v-model:open="open"
-    :dismissible="false"
+    :dismissible="!busy"
     :close="true"
     :title="t('logo.modalTitle')"
     :description="t('logo.modalDescription')"

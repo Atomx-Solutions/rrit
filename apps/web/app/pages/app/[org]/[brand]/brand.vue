@@ -59,9 +59,9 @@ async function saveAndSwitch() {
   pendingTab.value = null
 }
 const tabs = computed(() => [
-  { label: t('brand.tabProfile'), value: 'profile', icon: 'i-lucide-store' },
-  { label: t('brand.tabFacts'), value: 'facts', icon: 'i-lucide-badge-check' },
-  { label: t('brand.tabRulesPlanning'), value: 'rules', icon: 'i-lucide-shield' },
+  { label: t('brand.tabProfileShort'), value: 'profile', icon: 'i-lucide-store' },
+  { label: t('brand.tabFactsShort'), value: 'facts', icon: 'i-lucide-badge-check' },
+  { label: t('brand.tabRulesShort'), value: 'rules', icon: 'i-lucide-shield' },
 ])
 // The tone of the posts, the same three choices as at sign-up. What is stored
 // is a short description in the person's language, since that is what AI reads.
@@ -138,7 +138,6 @@ watch(
   },
   { immediate: true },
 )
-watch(focusTarget, (target) => { void focusRequiredField(target) }, { immediate: true })
 const leaveOpen = ref(false)
 let resolveLeave: ((allow: boolean) => void) | undefined
 const schema = z.object({
@@ -204,6 +203,11 @@ async function save(): Promise<boolean> {
     return false
   }
 }
+const goalSuggestions = computed(() =>
+  ['bookings', 'followers', 'offers', 'trust']
+    .map((key) => t(`brand.goalSuggestion.${key}`))
+    .filter((goal) => !form.goals.includes(goal)),
+)
 function addGoal() {
   if (form.goals.length < 10) form.goals.push('')
 }
@@ -243,6 +247,9 @@ const visibleFacts = computed(() =>
 const editingFactId = ref<string | null>(null)
 const editingIndex = computed(() => form.facts.findIndex((fact) => fact.id === editingFactId.value))
 const editingFact = computed(() => form.facts[editingIndex.value])
+// Runs once everything it touches (the fact tabs and editor) exists: an
+// immediate run earlier hit factFilter before it was declared.
+watch(focusTarget, (target) => { void focusRequiredField(target) }, { immediate: true })
 const factModalOpen = computed({
   get: () => !!editingFact.value,
   set: (open: boolean) => {
@@ -326,7 +333,7 @@ function setPrice(fact: BrandFact, value: string | number) {
     :title="t('brand.title')"
     :toolbar-border="false"
   >
-    <div class="max-w-5xl">
+    <div class="mx-auto w-full max-w-5xl">
       <div class="min-w-0 space-y-4">
       <div class="flex items-center gap-2 border-b border-default">
         <UTabs
@@ -336,7 +343,7 @@ function setPrice(fact: BrandFact, value: string | number) {
           variant="link"
           class="min-w-0 flex-1"
           :aria-label="t('brand.sections')"
-          :ui="{ list: 'border-0 flex-nowrap', trigger: 'min-w-0 flex-1 justify-center', label: 'hidden sm:inline' }"
+          :ui="{ list: 'border-0 flex-nowrap', trigger: 'min-w-0 flex-1 justify-center', label: 'truncate' }"
         />
       </div>
       <UCard :ui="{ body: 'p-5 sm:p-7' }"
@@ -462,15 +469,24 @@ function setPrice(fact: BrandFact, value: string | number) {
                 @click="removeGoal(i)"
               />
             </div>
-            <UButton
-              v-if="form.goals.length < 10"
-              variant="outline"
-              icon="i-lucide-plus"
-              class="ml-auto flex"
-              @click="addGoal"
-            >
-              {{ t('brand.addGoal') }}
-            </UButton>
+            <!-- Ready-made goals a click adds; writing one's own stays possible. -->
+            <div v-if="form.goals.length < 10" class="flex flex-wrap items-center gap-2">
+              <span v-if="goalSuggestions.length" class="text-xs text-muted">{{ t('brand.goalSuggestions') }}</span>
+              <UButton
+                v-for="goal in goalSuggestions"
+                :key="goal"
+                color="neutral"
+                variant="outline"
+                size="sm"
+                icon="i-lucide-plus"
+                class="rounded-full"
+                @click="form.goals.push(goal)"
+                >{{ goal }}</UButton
+              >
+              <UButton variant="ghost" size="sm" icon="i-lucide-pencil" class="ml-auto" @click="addGoal">
+                {{ t('brand.addGoal') }}
+              </UButton>
+            </div>
           </div>
           </div>
           <UAccordion
@@ -643,7 +659,7 @@ v-if="activeTab === 'facts'"
                   <template #footer>
                     <div class="flex w-full justify-end gap-2">
                       <UButton color="neutral" variant="ghost" @click="factModalOpen = false">{{ t('brand.factModalClose') }}</UButton>
-                      <UButton icon="i-lucide-check" :loading="syncing" @click="saveFact">{{ t('brand.saveIdentity') }}</UButton>
+                      <UButton icon="i-lucide-check" :loading="syncing" @click="saveFact">{{ t('common.save') }}</UButton>
                     </div>
                   </template>
                 </UModal>
@@ -773,8 +789,14 @@ v-if="activeTab === 'facts'"
                   ? t('brand.identitySaved')
                   : t('brand.savedInAccount')
             }}</span
-            ><UButton :loading="syncing" type="submit" icon="i-lucide-check" :disabled="!dirty" class="shrink-0"
-              >{{ t('brand.saveIdentity') }}</UButton
+            ><UButton
+              :loading="syncing"
+              type="submit"
+              :icon="dirty ? 'i-lucide-save' : 'i-lucide-check'"
+              :variant="dirty ? 'solid' : 'soft'"
+              :disabled="!dirty"
+              class="shrink-0"
+              >{{ dirty ? t('brand.saveIdentity') : t('brand.allSaved') }}</UButton
             >
           </div></UForm
         ></UCard

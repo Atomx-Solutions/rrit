@@ -2,14 +2,12 @@
 import type { Asset, Post } from '~~/shared/schemas/workspace'
 import { galleryAssets } from '~/utils/gallery-assets'
 // A small checkbox with a finger-sized (about 40px) tap area around it.
-const checkboxHitArea = { base: "relative overflow-visible before:absolute before:-inset-3 before:content-['']" }
 definePageMeta({ layout: 'dashboard', middleware: 'workspace' })
 const { data, commit, notify, initLive } = useWorkspace()
 const { t } = useI18n()
 const route = useRoute()
 useSeoMeta({ title: () => `${t('nav.gallery')} · Framic` })
 const query = ref('')
-const assetFilter = ref<'all' | 'original'>('all')
 const selected = ref<string[]>([])
 const detail = ref<Asset | null>(null)
 const deleteOpen = ref(false)
@@ -32,8 +30,6 @@ const uploadOpen = ref(false)
 watch(error, (message) => {
   if (message && !uploadOpen.value) showError(message)
 })
-const tags = ref('')
-const rightsOpen = ref(false)
 const rightsBusy = ref(false)
 const rightsError = ref('')
 watchError(rightsError)
@@ -67,10 +63,6 @@ const viewerVideoUrl = computed(() => {
   const post = viewerVideoPost.value
   return post?.video?.status === 'ready' ? videoPreviews.value[post.id] || null : null
 })
-const detailVideoUrl = computed(() => {
-  const post = detail.value && videoPostFor(detail.value)
-  return post?.video?.status === 'ready' ? videoPreviews.value[post.id] || null : null
-})
 async function resolveVideo(asset: Asset) {
   const post = videoPostFor(asset)
   if (!post || post.video?.status !== 'ready' || post.id in videoPreviews.value) return
@@ -84,17 +76,6 @@ async function resolveVideo(asset: Asset) {
     resolvingVideo.value = false
   }
 }
-function displayTag(tag: string) {
-  return tag === 'ngarkim' || tag === 'upload' ? t('gallery.uploadTag') : tag
-}
-function visibleTags(asset: Asset) {
-  return asset.kind === 'brand' ? asset.tags.filter((tag) => tag !== 'logo') : asset.tags
-}
-function openDetail(asset: Asset) {
-  detail.value = asset
-  tags.value = asset.tags.join(', ')
-  void resolveVideo(asset)
-}
 const allAssets = computed(() =>
   galleryAssets(data.value.assets).filter((a) =>
     `${a.name} ${a.tags.join(' ')}`
@@ -102,13 +83,10 @@ const allAssets = computed(() =>
       .includes(query.value.trim().toLocaleLowerCase('sq')),
   ),
 )
-const assets = computed(() =>
-  allAssets.value.filter((asset) => {
-    if (assetFilter.value === 'original') return !asset.generated
-    return true
-  }),
-)
-const viewerAssets = computed(() => allAssets.value.filter((asset) => asset.kind === 'photo'))
+const assets = allAssets
+// The viewer pages through every picture the grid shows, the logo included,
+// so its count matches the gallery's.
+const viewerAssets = computed(() => allAssets.value.filter((asset) => asset.kind === 'photo' || asset.kind === 'brand'))
 const viewerAsset = computed(() => viewerAssets.value[viewerIndex.value] || null)
 function openViewer(asset: Asset) {
   const index = viewerAssets.value.findIndex((item) => item.id === asset.id)
@@ -152,10 +130,6 @@ const viewerStrip = ref<HTMLElement | null>(null)
 useCenteredStrip(viewerStrip, viewerIndex, viewerOpen)
 onMounted(() => window.addEventListener('keydown', onViewerKeydown))
 onBeforeUnmount(() => window.removeEventListener('keydown', onViewerKeydown))
-const filterTabs = computed(() => [
-  { label: t('gallery.allAssets'), value: 'all' },
-  { label: t('gallery.originalAssets'), value: 'original' },
-])
 const { page, pageSize, total, paginated } = usePagination(assets)
 // The first rows are on screen at load and hold the page's largest paint, so
 // they load at once instead of waiting for lazy-loading's layout pass. Rows
@@ -176,10 +150,6 @@ function toggle(id: string) {
 }
 watch(query, () => {
   selected.value = []
-})
-watch(assetFilter, () => {
-  selected.value = []
-  page.value = 1
 })
 function openUpload() {
   const fromPlanner = route.query.attention === 'planner' && route.query.focus === 'rights'
@@ -210,31 +180,6 @@ onMounted(() => openUploadFromQuery(route.query.upload))
 watch(uploadOpen, (open) => {
   if (!open) plannerAttention.value = false
 })
-async function withdrawRights() {
-  if (!detail.value || rightsBusy.value) return
-  rightsBusy.value = true
-  rightsError.value = ''
-  try {
-    const result = await $fetch(`/api/media/${detail.value.id}/rights`, {
-      method: 'POST',
-      body: { rights: false, confirmed: true },
-      retry: 0,
-    })
-    await initLive()
-    rightsOpen.value = false
-    detail.value = null
-    notify(
-      'inFlight' in result && result.inFlight
-        ? t('gallery.rightsWithdrawnInFlight')
-        : t('gallery.rightsWithdrawn'),
-    )
-  } catch (problem) {
-    rightsError.value = t(
-      (problem as { data?: { message?: string } }).data?.message || 'gallery.withdrawRightsError')
-  } finally {
-    rightsBusy.value = false
-  }
-}
 // A withdrawn photo can be confirmed again with the same statement the
 // upload asks for.
 const confirmRightsOpen = ref(false)
@@ -366,22 +311,6 @@ async function remove() {
     removing.value = false
   }
 }
-async function saveMetadata() {
-  if (!detail.value) return
-  const id = detail.value.id
-  if (
-    await commit((d) => {
-      const a = d.assets.find((a) => a.id === id)!
-      a.tags = tags.value
-        .split(',')
-        .map((t) => t.trim())
-        .filter(Boolean)
-    })
-  ) {
-    detail.value = null
-    notify(t('common.saved'))
-  }
-}
 </script>
 <template>
   <DashboardPage
@@ -408,73 +337,70 @@ async function saveMetadata() {
             </UButton>
           </div>
         </div>
-        <div class="flex min-w-0 flex-wrap items-center justify-between gap-2">
-          <div class="min-w-0 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <UTabs
-              v-model="assetFilter"
-              :items="filterTabs"
-              :content="false"
-              variant="link"
-              size="sm"
-              :aria-label="t('gallery.assetFilter')"
-            />
-          </div>
-          <span role="status" class="sr-only">{{ assets.length }} {{ assetFilter === 'all' ? t('gallery.items') : t('gallery.photos') }}</span>
-          <div v-if="selected.length" class="flex items-center gap-2">
-            <UButton color="neutral" variant="outline" size="sm" @click="selected = []">{{ t('gallery.clearSelection') }}</UButton>
-            <UButton color="error" variant="soft" size="sm" icon="i-lucide-trash-2" @click="deleteOpen = true"
-              >{{ t('gallery.removeSelected') }} {{ selected.length }}</UButton
-            >
-          </div>
-        </div>
+        <span role="status" class="sr-only">{{ assets.length }} {{ t('gallery.items') }}</span>
       </div>
     </template>
-    <UCard v-if="assets.length" :ui="{ body: 'p-0 sm:p-0' }">
-      <div class="divide-y divide-default">
+    <!-- Pictures are seen, not read: a grid of large tiles, the name under
+         each, and a warning only where the rights are still missing. -->
+    <UCard v-if="assets.length" :ui="{ body: 'p-3 sm:p-4' }">
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
         <article
           v-for="(asset, index) in paginated"
           :key="asset.id"
-          class="flex items-center gap-3 sm:gap-4 p-4 sm:p-5"
+          class="group relative min-w-0"
         >
-          <!-- Small box, finger-sized tap area (about 40px). -->
-          <UCheckbox
-            :ui="checkboxHitArea"
-            :model-value="selected.includes(asset.id)"
-      :aria-label="t('gallery.selectPhoto', { name: asset.name })"
-            @update:model-value="toggle(asset.id)"
-          />
           <UButton
             variant="ghost"
             color="neutral"
-            class="p-0 size-14 sm:size-16 shrink-0 overflow-hidden rounded-md"
-            :aria-label="t('gallery.photoDetails', { name: asset.name })"
-            @click="asset.kind === 'photo' ? openViewer(asset) : openDetail(asset)"
+            class="block aspect-square w-full overflow-hidden rounded-lg border p-0"
+            :class="selected.includes(asset.id) ? 'border-primary ring-2 ring-primary' : 'border-default'"
+            :aria-label="t('gallery.openPhoto', { name: asset.name })"
+            @click="openViewer(asset)"
           >
             <MediaThumbnail
               v-if="videoPostFor(asset)"
               :post="videoPostFor(asset)!"
               :alt="asset.name"
               class="size-full"
-              width="64"
-              height="64"
+              width="320"
+              height="320"
               :loading="index < aboveFoldRows ? 'eager' : 'lazy'"
               :fetchpriority="index < aboveFoldRows ? 'high' : 'auto'"
             />
             <MediaImage
               v-else
-                :src="asset.url"
-                :alt="asset.name"
-                :fit="asset.kind === 'brand' ? 'contain' : 'cover'"
-                class="size-full"
-                width="64"
-                height="64"
-                :loading="index < aboveFoldRows ? 'eager' : 'lazy'"
-                :fetchpriority="index < aboveFoldRows ? 'high' : 'auto'"
-              />
+              :src="asset.url"
+              :alt="asset.name"
+              :fit="asset.kind === 'brand' ? 'contain' : 'cover'"
+              class="size-full"
+              :class="asset.kind === 'brand' && 'bg-elevated p-4'"
+              width="320"
+              height="320"
+              :loading="index < aboveFoldRows ? 'eager' : 'lazy'"
+              :fetchpriority="index < aboveFoldRows ? 'high' : 'auto'"
+            />
           </UButton>
-          <div class="min-w-0 flex-1">
-            <h3 class="text-sm font-medium break-words">{{ asset.name }}</h3>
-            <div class="flex flex-wrap gap-1.5 mt-2">
+          <!-- A round mark selects a picture, as in a phone's photo app: shown on
+               hover, on touch screens, and on every tile once one is chosen. -->
+          <UButton
+            color="neutral"
+            variant="link"
+            class="absolute left-0 top-0 p-2 transition-opacity"
+            :class="selected.length || selected.includes(asset.id) ? 'opacity-100' : 'opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100'"
+            :aria-label="t('gallery.selectPhoto', { name: asset.name })"
+            :aria-pressed="selected.includes(asset.id)"
+            @click="toggle(asset.id)"
+          >
+            <span
+              class="grid size-6 place-items-center rounded-full border-2 shadow-sm"
+              :class="selected.includes(asset.id) ? 'border-primary bg-primary text-inverted' : 'border-white bg-black/25 text-transparent'"
+            >
+              <UIcon name="i-lucide-check" class="size-3.5" />
+            </span>
+          </UButton>
+                    <div class="mt-2 min-w-0">
+            <h3 class="truncate text-sm font-medium" :title="asset.name">{{ asset.name }}</h3>
+            <div class="mt-1 flex flex-wrap gap-1">
               <UBadge v-if="videoPostFor(asset)" color="info" variant="subtle" size="sm">Video</UBadge>
               <UBadge v-if="asset.generated" color="primary" variant="subtle" size="sm">
                 {{ t('gallery.generatedBadge') }}
@@ -482,35 +408,35 @@ async function saveMetadata() {
               <UBadge v-else-if="asset.kind === 'brand'" color="success" variant="subtle" size="sm">
                 {{ t('gallery.logo') }}
               </UBadge>
-              <template v-if="asset.tags.length">
-                <UBadge
-                  v-for="tag in visibleTags(asset)"
-                  :key="tag"
-                  color="neutral"
-                  variant="outline"
-                  size="sm"
-                  >{{ displayTag(tag) }}</UBadge
-                >
-              </template>
+              <UButton
+                v-if="!asset.rights"
+                color="warning"
+                variant="soft"
+                size="xs"
+                icon="i-lucide-shield-alert"
+                @click="detail = asset; confirmRightsOpen = true"
+                >{{ t('gallery.confirmationRequired') }}</UButton
+              >
             </div>
-            <p class="text-xs text-muted mt-2 flex items-center gap-1.5">
-              <UIcon
-                :name="asset.rights ? 'i-lucide-shield-check' : 'i-lucide-shield-alert'"
-                class="size-3.5 shrink-0"
-              />{{ asset.rights ? t('gallery.rightsConfirmed') : t('gallery.confirmationRequired') }}
-            </p>
           </div>
-          <UButton
-            color="neutral"
-            variant="ghost"
-            icon="i-lucide-arrow-up-right"
-            :aria-label="t('gallery.openPhoto', { name: asset.name })"
-            @click="openDetail(asset)"
-          />
         </article>
       </div>
       <ListPagination v-model:page="page" v-model:page-size="pageSize" :total="total" />
     </UCard>
+    <!-- Chosen pictures get one floating bar at the bottom: how many, clear,
+         remove. -->
+    <div
+      v-if="selected.length"
+      class="sticky bottom-4 z-20 mx-auto mt-4 flex w-fit items-center gap-1 rounded-full border border-default bg-default py-1.5 ps-4 pe-1.5 shadow-lg"
+    >
+      <span class="me-2 text-sm font-medium">{{ t('gallery.selectedCount', { count: selected.length }) }}</span>
+      <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-x" class="rounded-full" @click="selected = []">{{
+        t('common.cancel')
+      }}</UButton>
+      <UButton color="error" size="sm" icon="i-lucide-trash-2" class="rounded-full" @click="deleteOpen = true">{{
+        t('gallery.removeSelected')
+      }}</UButton>
+    </div>
     <DashboardEmpty
       v-if="!assets.length"
       :title="query.trim() ? t('gallery.noResults') : t('gallery.emptyTitle')"
@@ -527,7 +453,6 @@ async function saveMetadata() {
       v-model:open="viewerOpen"
       fullscreen
       :title="viewerAsset?.name || t('gallery.photoViewer')"
-      :description="t('gallery.photoViewerDescription')"
       :ui="{ body: 'flex min-h-0 flex-1 flex-col p-3 sm:p-4' }"
     >
       <template #body>
@@ -570,13 +495,26 @@ async function saveMetadata() {
               @click="moveViewer(1)"
             />
           </div>
-          <p class="-mt-1 text-center text-sm text-muted">{{ viewerIndex + 1 }} / {{ viewerAssets.length }}</p>
-          <div class="flex items-center gap-4">
+          <!-- Count and download share a row above the strip, so the thumbnails
+               keep the full width. -->
+          <div class="flex items-center justify-between gap-3">
+            <p class="text-sm text-muted tabular-nums">{{ viewerIndex + 1 }} / {{ viewerAssets.length }}</p>
+            <UButton
+              color="neutral"
+              variant="outline"
+              size="sm"
+              icon="i-lucide-download"
+              :loading="downloading"
+              @click="downloadViewerAsset"
+              >{{ t('common.download') }}</UButton
+            >
+          </div>
+          <div>
             <!-- p-1/-m-1: the selected thumbnail draws its ring outside its box, and
                  a scroll container clips anything outside its padding box. The
                  padding gives the ring room, the negative margin keeps the strip
                  aligned with the rest. -->
-            <div ref="viewerStrip" class="flex min-w-0 flex-1 gap-2 overflow-x-auto p-1 -m-1">
+            <div ref="viewerStrip" class="flex min-w-0 gap-2 overflow-x-auto p-1 -m-1">
               <UButton
                 v-for="(asset, index) in viewerAssets"
                 :key="asset.id"
@@ -591,24 +529,6 @@ async function saveMetadata() {
                 <MediaImage v-else :src="asset.url" :alt="asset.name" class="size-full object-cover" width="64" height="64" />
               </UButton>
             </div>
-            <div class="flex shrink-0 gap-2">
-              <UButton
-                color="primary"
-                icon="i-lucide-download"
-                :loading="downloading"
-                @click="downloadViewerAsset"
-              >
-                {{ t('common.download') }}
-              </UButton>
-              <UButton
-                color="neutral"
-                variant="outline"
-                icon="i-lucide-sliders-horizontal"
-                @click="openDetail(viewerAsset); viewerOpen = false"
-              >
-                {{ t('gallery.details') }}
-              </UButton>
-            </div>
           </div>
         </div>
       </template>
@@ -616,7 +536,7 @@ async function saveMetadata() {
     <UModal
       v-if="uploadOpen"
       v-model:open="uploadOpen"
-      :dismissible="false"
+      :dismissible="!uploading"
       :close="true"
       :title="t('gallery.addToGalleryTitle')"
       :description="t('gallery.privateDescription')"
@@ -740,51 +660,6 @@ async function saveMetadata() {
         </div>
       </template>
     </UModal>
-    <USlideover
-      v-if="detail"
-      :open="!!detail"
-      :title="detail?.name"
-      :description="t('gallery.detailsDescription')"
-      @update:open="detail = $event ? detail : null"
-      ><template #body
-        ><div v-if="detail" class="stack">
-          <video v-if="detailVideoUrl" :src="detailVideoUrl" :poster="detail.url" controls playsinline class="w-full rounded-lg bg-black" />
-          <MediaImage v-else :src="detail.url" :alt="detail.name" fit="natural" class="w-full rounded-lg bg-elevated" /><UFormField :label="t('gallery.tags')" name="tags" class="field"
-            ><UInput v-model="tags" class="w-full" /><small>{{ t('gallery.tagsHint') }}</small></UFormField
-          >
-          <p class="small muted">
-            {{
-              detail.size
-                ? t('gallery.sizeStored', { size: Math.round(detail.size / 1024) })
-                : t('gallery.privatePhoto')
-            }}
-          </p>
-          <UAlert
-            :color="detail.rights ? 'neutral' : 'warning'"
-            variant="outline"
-            :title="
-              detail.rights ? t('gallery.rightsConfirmedTitle') : t('gallery.rightsUnconfirmedTitle')
-            "
-          /><div class="actions">
-            <UButton variant="outline" @click="saveMetadata">{{ t('gallery.saveTags') }}</UButton
-            ><UButton
-              v-if="detail.rights"
-              color="error"
-              variant="outline"
-              @click="rightsOpen = true"
-              >{{ t('gallery.withdrawRights') }}</UButton
-            ><UButton
-              v-else
-              color="primary"
-              variant="outline"
-              icon="i-lucide-shield-check"
-              @click="confirmRightsOpen = true"
-              >{{ t('gallery.confirmRights') }}</UButton
-            >
-          </div>
-        </div></template
-      ></USlideover
-    >
     <UModal
       v-if="confirmRightsOpen"
       v-model:open="confirmRightsOpen"
@@ -800,23 +675,6 @@ async function saveMetadata() {
             :disabled="!confirmRightsChecked"
             @click="confirmRights"
             >{{ t('gallery.confirmRights') }}</UButton
-          >
-        </div>
-      </template>
-    </UModal>
-    <UModal
-      v-if="rightsOpen"
-      v-model:open="rightsOpen"
-      :title="t('gallery.withdrawRightsTitle')"
-      :description="t('gallery.withdrawRightsDescription')"
-    >
-      <template #body>
-        <div class="stack">
-          <p class="text-sm text-muted">
-            {{ t('gallery.pendingPublicationsNotice') }}
-          </p>
-          <UButton color="error" variant="outline" :loading="rightsBusy" @click="withdrawRights"
-            >{{ t('gallery.confirmWithdrawRights') }}</UButton
           >
         </div>
       </template>

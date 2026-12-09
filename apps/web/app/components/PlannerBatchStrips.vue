@@ -12,9 +12,9 @@ const { t } = useI18n()
 const { base } = useWorkspace()
 
 const groups = computed(() => [
-  { key: 'posts', icon: 'i-lucide-image', label: t('content.filterPosts'), empty: t('monthly.noPostsInRequest'), items: props.posts.filter((post) => !post.video) },
-  { key: 'videos', icon: 'i-lucide-clapperboard', label: t('content.filterVideos'), empty: t('monthly.noVideosInRequest'), items: props.posts.filter((post) => post.video) },
-])
+  { key: 'posts', icon: 'i-lucide-image', label: t('content.filterPosts'), items: props.posts.filter((post) => !post.video) },
+  { key: 'videos', icon: 'i-lucide-clapperboard', label: t('content.filterVideos'), items: props.posts.filter((post) => post.video) },
+].filter((group) => group.items.length))
 
 type TileState = 'ready' | 'rendering' | 'failed'
 function stateOf(post: Post): TileState {
@@ -36,9 +36,8 @@ const viewerIndex = computed({
 </script>
 
 <template>
-  <!-- One root, so the spacing a parent gives this block reaches it. -->
   <div v-if="posts.length">
-  <div class="grid gap-3 lg:grid-cols-2">
+  <div class="grid gap-3" :class="groups.length > 1 && 'lg:grid-cols-2'">
     <section
       v-for="group in groups"
       :key="group.key"
@@ -52,14 +51,8 @@ const viewerIndex = computed({
         <h3 class="text-sm font-semibold text-highlighted">{{ group.label }}</h3>
         <UBadge color="primary" variant="subtle" size="sm">{{ group.items.length }}</UBadge>
       </div>
-      <!-- Each kind keeps its half even when the request made none of it. -->
-      <p v-if="!group.items.length" class="flex h-32 items-center justify-center rounded-lg border border-dashed border-primary/20 bg-default/60 text-xs text-muted">
-        {{ group.empty }}
-      </p>
-      <!-- p-1/-m-1: the hover ring is drawn outside each thumbnail, and a
-           scroll container clips anything outside its padding box. -->
-      <ul v-else class="-m-1 flex gap-3 overflow-x-auto p-1 pb-2">
-        <li v-for="(post, index) in group.items" :key="post.id" class="w-32 shrink-0">
+<ul class="-m-1 flex gap-3 overflow-x-auto p-1 pb-2">
+        <li v-for="(post, index) in group.items" :key="post.id" class="w-36 shrink-0 sm:w-40">
           <UButton
             color="neutral"
             variant="ghost"

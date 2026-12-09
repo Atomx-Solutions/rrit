@@ -344,7 +344,8 @@ async function continueWithGoogle() {
 </script>
 <template>
   <h1>{{ t(`auth.title.${mode}`) }}</h1>
-  <p>{{ t(`auth.description.${mode}`) }}</p>
+  <!-- Sign-in and sign-up speak for themselves; the other screens explain a step. -->
+  <p v-if="mode !== 'login' && mode !== 'signup'">{{ t(`auth.description.${mode}`) }}</p>
   <UForm
     v-if="mode !== 'callback' && !(mode === 'reset' && success)"
     :schema="schema"
@@ -511,7 +512,7 @@ async function continueWithGoogle() {
     variant="outline"
     >{{ t('auth.continueLogin') }}</UButton
   >
-  <p v-if="mode === 'signup' && capabilities?.trialHours" class="text-sm text-muted mt-5">
+  <p v-if="mode === 'signup' && capabilities?.trialHours" class="text-center text-sm text-muted mt-5">
     {{ t('auth.trialDescription') }}
   </p>
   <p class="text-center text-sm text-muted mt-6">
