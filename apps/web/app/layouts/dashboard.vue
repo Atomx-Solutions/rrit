@@ -222,7 +222,7 @@ const menu = computed<NavigationMenuItem[]>(() => [
     ['monthly-planner', 'content', 'calendar', 'templates', 'gallery'],
     true,
   ),
-  section('nav.channels', 'i-lucide-store', ['brand', 'social-posts'], true),
+  section('nav.channels', 'i-lucide-briefcase-business', ['brand', 'social-posts'], true),
 ])
 const footerMenu = computed<NavigationMenuItem[]>(() => [
   section('nav.administration', 'i-lucide-settings', ['billing', 'settings'], true),
