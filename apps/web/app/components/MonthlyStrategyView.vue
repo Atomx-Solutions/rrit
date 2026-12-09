@@ -18,25 +18,7 @@ const intentLabels: Record<string, string> = {
   local_relevance: t('strategy.intent.local_relevance'),
   conversion: t('strategy.intent.conversion'),
 }
-const goalLabels: Record<string, string> = {
-  watch_time: t('strategy.goal.watch_time'),
-  saves: t('strategy.goal.saves'),
-  shares: t('strategy.goal.shares'),
-  meaningful_comments: t('strategy.goal.meaningful_comments'),
-  profile_actions: t('strategy.goal.profile_actions'),
-  clicks: t('strategy.goal.clicks'),
-}
-const timingBasisLabels: Record<string, string> = {
-  social_history: t('strategy.timingBasis.socialHistory'),
-  platform_history: t('strategy.timingBasis.platformHistory'),
-  no_data: t('strategy.timingBasis.noData'),
-}
 const assetMap = computed(() => new Map(props.assets.map((asset) => [asset.id, asset])))
-const channels = computed(() => ({
-  Instagram: props.strategy.slots.filter((slot) => slot.channel === 'Instagram').length,
-  Facebook: props.strategy.slots.filter((slot) => slot.channel === 'Facebook').length,
-}))
-const intents = computed(() => new Set(props.strategy.slots.map((slot) => slot.intent)).size)
 const copy = (value: string) => readableText(value)
 </script>
 
@@ -48,41 +30,21 @@ const copy = (value: string) => readableText(value)
       :ui="{ root: 'ring-0', body: 'p-0' }"
     >
       <div class="border-b border-default bg-elevated/40 p-4">
-        <div
-          class="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-primary"
-        >
+        <div class="flex items-center gap-2 text-sm text-primary">
           <UIcon name="i-lucide-compass" class="size-4" /> {{ t('legacy.strategyMonth') }}
         </div>
-        <h3 class="mt-2 max-w-4xl text-lg font-semibold text-highlighted">
+        <h3 class="mt-2 max-w-4xl text-base font-semibold text-highlighted">
           {{ copy(strategy.objective) }}
         </h3>
-        <p class="mt-3 max-w-4xl text-sm leading-7 text-toned">{{ copy(strategy.rationale) }}</p>
-      </div>
-      <div class="grid gap-px bg-default sm:grid-cols-4">
-        <div class="bg-default p-4">
-          <span class="text-xs text-muted">{{ t('strategy.audience') }}</span>
-          <strong class="mt-1 block text-sm text-highlighted">{{ copy(strategy.audience) }}</strong>
-        </div>
-        <div class="bg-default p-4">
-          <span class="text-xs text-muted">Instagram</span>
-          <strong class="mt-1 block text-lg text-highlighted">{{ channels.Instagram }}</strong>
-        </div>
-        <div class="bg-default p-4">
-          <span class="text-xs text-muted">Facebook</span>
-          <strong class="mt-1 block text-lg text-highlighted">{{ channels.Facebook }}</strong>
-        </div>
-        <div class="bg-default p-4">
-          <span class="text-xs text-muted">{{ t('strategy.differentIntents') }}</span>
-          <strong class="mt-1 block text-lg text-highlighted">{{ intents }}</strong>
-        </div>
+        <!-- The month in a few lines; the posts below carry the detail. -->
+        <p class="mt-2 line-clamp-3 max-w-4xl text-sm leading-6 text-muted">{{ copy(strategy.rationale) }}</p>
       </div>
     </UCard>
 
     <UContainer as="section" class="!max-w-none !p-0">
       <div class="flex items-end justify-between gap-3">
         <div>
-          <p class="text-xs font-medium uppercase tracking-wide text-muted">{{ t('strategy.editorialPlan') }}</p>
-          <h3 class="mt-1 text-lg font-semibold text-highlighted">{{ t('strategy.everyPostTask') }}</h3>
+          <h3 class="text-lg font-semibold text-highlighted">{{ t('strategy.everyPostTask') }}</h3>
         </div>
         <UBadge color="neutral" variant="subtle">{{ strategy.slots.length }} {{ t('content.post') }}</UBadge>
       </div>
@@ -110,12 +72,6 @@ const copy = (value: string) => readableText(value)
                     {{ slot.channel }}
                   </UBadge>
                   <UBadge color="neutral" variant="outline">{{ intentLabels[slot.intent] }}</UBadge>
-                  <UBadge
-                    :color="slot.timingBasis === 'no_data' ? 'warning' : 'success'"
-                    variant="subtle"
-                  >
-                    {{ timingBasisLabels[slot.timingBasis] || timingBasisLabels.no_data }}
-                  </UBadge>
                 </div>
                 <h4 class="mt-2 font-semibold text-highlighted">{{ copy(slot.topic) }}</h4>
               </div>
@@ -128,22 +84,6 @@ const copy = (value: string) => readableText(value)
           >
             {{ copy(slot.hook) }}
           </blockquote>
-          <p class="mt-3 text-sm leading-6 text-muted">{{ copy(slot.purpose) }}</p>
-
-          <div class="mt-4 grid gap-2 text-xs sm:grid-cols-2">
-            <div class="rounded-lg bg-elevated/50 p-3">
-              <span class="text-muted">{{ t('strategy.objective') }}</span>
-              <strong class="mt-1 block text-highlighted">{{
-                goalLabels[slot.algorithmGoal]
-              }}</strong>
-            </div>
-            <div class="rounded-lg bg-elevated/50 p-3">
-              <span class="text-muted">{{ t('strategy.visualDirection') }}</span>
-              <strong class="mt-1 block capitalize text-highlighted">{{
-                copy(slot.visualLayout)
-              }}</strong>
-            </div>
-          </div>
 
           <div
             v-if="slot.requiredAssetId && assetMap.get(slot.requiredAssetId)"
@@ -171,7 +111,6 @@ const copy = (value: string) => readableText(value)
             <div class="mt-3 space-y-2 text-xs leading-5 text-muted">
               <p>{{ copy(slot.platformRationale) }}</p>
               <p>{{ copy(slot.timingRationale) }}</p>
-              <p><strong class="text-toned">{{ t('strategy.photo') }}</strong> {{ copy(slot.assetDirection) }}</p>
             </div>
           </details>
         </UCard>

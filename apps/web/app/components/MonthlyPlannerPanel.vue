@@ -332,6 +332,54 @@ const generateMoreLabel = computed(() => {
   if (videos > 0 && posts === 0) return t('monthly.createItems', { items: videoText })
   return t('monthly.createItems', { items: postText })
 })
+// The places to fill, one per post and one per video, in the order asked. The
+// active one takes the next photograph tapped.
+const photoSlots = computed(() => [
+  ...Array.from({ length: selectedQuantity.value }, (_, index) => ({
+    kind: 'post' as const,
+    index,
+    label: selectedQuantity.value > 1 ? t('monthly.postSlot', { number: index + 1 }) : t('monthly.postSlotOne'),
+    ids: selectedPhotoIds.value[index] ? [selectedPhotoIds.value[index]!] : [],
+    active: pickFor.value === 'post' && index === Math.min(selectedPhotoIds.value.length, selectedQuantity.value - 1),
+  })),
+  ...Array.from({ length: selectedVideoQuantity.value }, (_, index) => ({
+    kind: 'video' as const,
+    index,
+    label: t('monthly.videoCardTitle', { number: index + 1 }),
+    ids: videoGroups.value[index] || [],
+    active: pickFor.value === 'video' && index === activeVideo.value,
+  })),
+])
+function selectSlot(kind: 'post' | 'video', index: number) {
+  pickFor.value = kind
+  if (kind === 'video') activeVideo.value = index
+}
+function removeSlot(kind: 'post' | 'video', index: number) {
+  if (kind === 'post') {
+    selectedQuantity.value = Math.max(0, selectedQuantity.value - 1)
+    return
+  }
+  videoGroups.value = videoGroups.value.filter((_, item) => item !== index)
+  selectedVideoQuantity.value = Math.max(0, selectedVideoQuantity.value - 1)
+  activeVideo.value = Math.min(activeVideo.value, Math.max(0, selectedVideoQuantity.value - 1))
+  if (!selectedVideoQuantity.value) pickFor.value = 'post'
+}
+function clearSlot(kind: 'post' | 'video', index: number) {
+  if (kind === 'post') {
+    selectedPhotoIds.value = selectedPhotoIds.value.filter((_, item) => item !== index)
+    pickFor.value = 'post'
+    return
+  }
+  videoGroups.value = videoGroups.value.map((group, item) => (item === index ? [] : group))
+  selectSlot('video', index)
+}
+// What the request will make, restated above the photographs.
+const requestSummary = computed(() =>
+  [
+    selectedQuantity.value ? t(selectedQuantity.value === 1 ? 'monthly.countPostsOne' : 'monthly.countPosts', { count: selectedQuantity.value }) : '',
+    selectedVideoQuantity.value ? t(selectedVideoQuantity.value === 1 ? 'monthly.countVideosOne' : 'monthly.countVideos', { count: selectedVideoQuantity.value }) : '',
+  ].filter(Boolean).join(' · '),
+)
 // The one thing still missing, in the order a person fills the form: a count,
 // then the post photographs, then each video's photograph. The main button
 // names it and takes the person there, so the form never asks them to work
@@ -464,6 +512,7 @@ const recovering = computed(
     active.value &&
     (!planner.value?.workerAlive || automaticRecoveryCodes.includes(plan.value?.errorCode || '')),
 )
+
 const phaseIndex = computed(() => {
   if (ready.value && !videosRendering.value) return phases.length
   if (!active.value && videosRendering.value) return phases.length - 1
@@ -629,53 +678,9 @@ onBeforeUnmount(() => clearInterval(timer))
 </script>
 
 <template>
-  <UCard :ui="{ body: 'p-0 sm:p-0' }" class="overflow-hidden">
-    <div class="p-4">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div class="flex min-w-0 flex-1 basis-64 items-start gap-3.5">
-          <div
-            class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
-          >
-            <UIcon name="i-lucide-calendar-range" class="size-4" />
-          </div>
-          <div class="min-w-0">
-            <h2 class="text-base font-semibold text-highlighted">
-              {{ t('monthly.heading') }}
-            </h2>
-            <p v-if="planner" class="mt-1 max-w-2xl text-xs leading-5 text-muted">
-              {{ t('monthly.description') }}
-            </p>
-            <p v-else class="mt-1 text-sm text-muted">{{ t('monthly.checkingService') }}</p>
-          </div>
-        </div>
-        <!-- Small and to the side: starting over clears drafts, so it stays
-             at hand without leading the page. -->
-        <div v-if="plan && plan.status !== 'cancelled'" class="flex shrink-0 items-center gap-2">
-          <UButton
-            v-if="active"
-            color="neutral"
-            variant="outline"
-            size="sm"
-            icon="i-lucide-pause"
-            :loading="busy"
-            @click="act('pause')"
-          >
-            {{ t('legacy.pause') }}
-          </UButton>
-          <UButton
-            color="error"
-            variant="outline"
-            size="sm"
-            icon="i-lucide-rotate-ccw"
-            :disabled="busy"
-            @click="resetOpen = true"
-          >
-            {{ t('legacy.startOver') }}
-          </UButton>
-        </div>
-      </div>
-    </div>
-
+  <!-- The page title names the planner, so the card opens straight on its
+       current step; the first step needs no rule above it. -->
+  <UCard :ui="{ body: 'p-0 sm:p-0 [&>div:first-child]:border-t-0' }" class="overflow-hidden">
     <div v-if="!planner" class="border-t border-default p-4">
       <div class="flex items-center gap-3 text-sm text-muted" role="status">
         <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin" />
@@ -827,17 +832,14 @@ onBeforeUnmount(() => clearInterval(timer))
             <UIcon name="i-lucide-loader-circle" class="size-5 animate-spin" />
           </div>
           <div>
-            <div class="flex flex-wrap items-center gap-2">
-              <UBadge :color="recovering ? 'warning' : 'primary'" variant="subtle">
-                {{ recovering ? t('monthly.recoveringShort') : !active ? t('monthly.videoRendering') : t('monthly.workingShort') }}
-              </UBadge>
-              <span class="text-xs text-muted">{{ t('monthly.leavePage') }}</span>
-            </div>
-            <h3 class="mt-2 text-base font-semibold text-highlighted">{{ activeCopy.title }}</h3>
-            <p class="mt-1 max-w-2xl text-sm leading-6 text-muted">{{ activeCopy.description }}</p>
+            <h3 class="text-sm font-semibold text-highlighted">{{ activeCopy.title }}</h3>
+            <p class="mt-1 max-w-2xl text-sm text-muted">{{ activeCopy.description }}</p>
+            <p class="mt-1 flex items-center gap-1.5 text-xs text-muted">
+              <UIcon :name="recovering ? 'i-lucide-rotate-cw' : 'i-lucide-log-out'" class="size-3.5" />{{ recovering ? t('monthly.recoveringShort') : t('monthly.leavePage') }}
+            </p>
           </div>
         </div>
-        <span class="text-sm font-medium">{{ batchCompleted }} / {{ batchTotal }} {{ t('monthly.drafts') }}</span>
+        <span class="text-sm font-semibold tabular-nums text-highlighted">{{ batchCompleted }} / {{ batchTotal }} <span class="font-normal text-muted">{{ t('monthly.drafts') }}</span></span>
       </div>
 
       <UProgress class="mt-5" :model-value="batchCompleted" :max="batchTotal" size="sm" />
@@ -848,40 +850,44 @@ onBeforeUnmount(() => clearInterval(timer))
         {{ t('monthly.firstDraftAppears', { completed: batchCompleted, total: batchTotal }) }}
       </p>
 
-      <div class="mt-5 grid gap-3 sm:grid-cols-3">
-        <div
-          v-for="(phase, index) in phases"
-          :key="phase.key"
-          class="flex items-start gap-3 rounded-lg border p-3"
-          :class="index === phaseIndex ? 'border-primary/30 bg-primary/5' : 'border-default'"
-        >
-          <div
-            class="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full"
-            :class="
-              index < phaseIndex
-                ? 'bg-success/10 text-success'
-                : index === phaseIndex
-                  ? 'bg-primary/10 text-primary'
-                  : 'bg-elevated text-muted'
-            "
+      <!-- Research, strategy, posts: three steps joined by a line, the one
+           under way marked, the ones behind it checked. -->
+      <div class="relative mt-6">
+        <!-- One line runs from the first circle to the last, filled up to the
+             step under way; the circles sit on it, evenly spread. -->
+        <span class="absolute left-4 right-4 top-4 hidden h-px bg-(--ui-border) sm:block" aria-hidden="true" />
+        <span
+          class="absolute left-4 top-4 hidden h-px bg-primary transition-all sm:block"
+          :style="{ width: `calc((100% - 2rem) * ${Math.min(phaseIndex, phases.length - 1) / (phases.length - 1)})` }"
+          aria-hidden="true"
+        />
+        <ol class="relative grid gap-4 sm:grid-cols-3 sm:gap-6">
+          <li
+            v-for="(phase, index) in phases"
+            :key="phase.key"
+            class="flex gap-3 sm:flex-col sm:gap-2"
+            :class="index === 0 ? 'sm:items-start' : index === phases.length - 1 ? 'sm:items-end sm:text-right' : 'sm:items-center sm:text-center'"
           >
-            <UIcon
-              :name="
+            <span
+              class="grid size-8 shrink-0 place-items-center rounded-full border text-sm font-semibold"
+              :class="
                 index < phaseIndex
-                  ? 'i-lucide-check'
+                  ? 'border-primary bg-primary text-inverted'
                   : index === phaseIndex
-                    ? 'i-lucide-loader-circle'
-                    : 'i-lucide-circle'
+                    ? 'border-primary bg-default text-primary'
+                    : 'border-default bg-default text-muted'
               "
-              class="size-3.5"
-              :class="index === phaseIndex ? 'animate-spin' : ''"
-            />
-          </div>
-          <div>
-            <strong class="block text-sm font-medium">{{ phase.label }}</strong>
-            <span class="mt-0.5 block text-xs leading-5 text-muted">{{ phase.description }}</span>
-          </div>
-        </div>
+            >
+              <UIcon v-if="index < phaseIndex" name="i-lucide-check" class="size-4" />
+              <UIcon v-else-if="index === phaseIndex" name="i-lucide-loader-circle" class="size-4 animate-spin" />
+              <template v-else>{{ index + 1 }}</template>
+            </span>
+            <div class="min-w-0">
+              <p class="text-sm font-medium" :class="index <= phaseIndex ? 'text-highlighted' : 'text-muted'">{{ phase.label }}</p>
+              <p class="mt-0.5 text-xs leading-5 text-muted">{{ phase.description }}</p>
+            </div>
+          </li>
+        </ol>
       </div>
 
       <div v-if="batchPosts.length" class="mt-6">
@@ -961,24 +967,24 @@ onBeforeUnmount(() => clearInterval(timer))
       <!-- Two cards, each with its own job: asking for more on one side, what
            is ready on the other. Side by side on a wide screen, stacked on a
            phone with "generate more" first. -->
-      <div class="grid gap-3 lg:grid-cols-2">
+      <div class="grid gap-3">
         <section
           v-if="extendable && !videosRendering"
           class="flex flex-col gap-4 rounded-xl border border-primary/20 bg-primary/5 p-4"
         >
           <div class="flex items-start gap-3">
             <div class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <UIcon name="i-lucide-wand-sparkles" class="size-4" />
+              <UIcon name="i-lucide-calendar-cog" class="size-4" />
             </div>
             <div class="min-w-0">
               <h3 class="text-sm font-semibold text-highlighted">{{ t('monthly.generateMoreTitle') }}</h3>
             </div>
           </div>
           <div class="grid grid-cols-2 gap-2">
-            <UFormField :label="t('monthly.postSelectionCount', { selected: selectedQuantity, total: remainingPosts })" size="xs" class="min-w-0">
+            <UFormField :label="t('content.filterPosts')" size="xs" class="min-w-0">
               <LiveInputNumber v-model="selectedQuantity" size="lg" :min="0" :max="remainingPosts" class="w-full" />
             </UFormField>
-            <UFormField :label="t('monthly.videoSelectionCount', { selected: selectedVideoQuantity, total: remainingVideos })" size="xs" class="min-w-0">
+            <UFormField :label="t('content.filterVideos')" size="xs" class="min-w-0">
               <LiveInputNumber
 v-model="selectedVideoQuantity"
                 size="lg"
@@ -989,14 +995,15 @@ v-model="selectedVideoQuantity"
               />
             </UFormField>
           </div>
+          <p class="-mt-2 text-xs text-muted">{{ t('monthly.remainingThisMonth', { posts: remainingPosts, videos: remainingVideos }) }}</p>
           <UButton
-            class="mt-auto w-full justify-center whitespace-nowrap"
+            class="w-full justify-center whitespace-nowrap"
             :loading="busy"
             :disabled="selectedQuantity + selectedVideoQuantity < 1"
-            icon="i-lucide-plus"
+            trailing-icon="i-lucide-arrow-right"
             @click="configureMore"
           >
-            {{ generateMoreLabel }}
+            {{ t('common.continue') }}
           </UButton>
         </section>
         <!-- Only an exhausted package says so; while a video is still being
@@ -1018,14 +1025,14 @@ v-model="selectedVideoQuantity"
               />
             </div>
             <div class="min-w-0">
-              <UBadge :color="videosRendering ? 'neutral' : onlyFailedVideos ? 'warning' : 'success'" variant="subtle" size="sm">
-                {{ videosRendering ? t('monthly.videoRendering') : onlyFailedVideos ? t('status.videoFailed') : t('monthly.batchReady') }}
+              <UBadge v-if="videosRendering || onlyFailedVideos" :color="videosRendering ? 'neutral' : 'warning'" variant="subtle" size="sm" class="mb-2">
+                {{ videosRendering ? t('monthly.videoRendering') : t('status.videoFailed') }}
               </UBadge>
-              <h3 class="mt-2 text-base font-semibold text-highlighted">
+              <h3 class="text-sm font-semibold text-highlighted">
                 {{ awaitingTitle }}
               </h3>
-              <p class="mt-0.5 text-sm text-muted">
-                {{ videosRendering ? t(videosRendering === 1 ? 'monthly.videoRenderingDescriptionOne' : 'monthly.videoRenderingDescriptionMany') : onlyFailedVideos ? t('video.failedBlocksDescription') : t('monthly.batchReadyDescription') }}
+              <p v-if="videosRendering || onlyFailedVideos" class="mt-0.5 text-sm text-muted">
+                {{ videosRendering ? t(videosRendering === 1 ? 'monthly.videoRenderingDescriptionOne' : 'monthly.videoRenderingDescriptionMany') : t('video.failedBlocksDescription') }}
               </p>
               <p v-if="videosRendering && videosQueued && videosAtOnce" class="mt-1 inline-flex items-center gap-1 text-sm text-muted">
                 <UIcon name="i-lucide-clock" class="size-4" />{{ t(videosAtOnce === 1 ? 'monthly.videosQueuedOne' : 'monthly.videosQueuedMany', { queued: videosQueued, count: videosAtOnce }) }}
@@ -1039,7 +1046,7 @@ v-model="selectedVideoQuantity"
               </ULink>
             </div>
           </div>
-          <div class="mt-auto flex gap-2">
+          <div class="flex gap-2">
             <UButton
               v-if="plan.research"
               variant="outline"
@@ -1076,7 +1083,7 @@ v-model="selectedVideoQuantity"
           </div>
           <div>
             <UBadge color="success" variant="subtle">{{ t('monthly.monthReady') }}</UBadge>
-            <h3 class="mt-2 text-base font-semibold text-highlighted">
+            <h3 class="mt-2 text-sm font-semibold text-highlighted">
               {{ counted('monthly.postsAwaitingApproval', plan.completed) }}
             </h3>
             <p class="mt-1 text-sm text-muted">
@@ -1108,7 +1115,7 @@ v-model="selectedVideoQuantity"
       >
         <div class="flex min-w-0 items-center gap-2.5">
           <div class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-            <UIcon name="i-lucide-sparkles" class="size-4" />
+            <UIcon name="i-lucide-calendar-cog" class="size-4" />
           </div>
           <div class="min-w-0">
             <p class="text-sm font-semibold text-highlighted">{{ t('monthly.generateMoreTitle') }}</p>
@@ -1116,10 +1123,10 @@ v-model="selectedVideoQuantity"
         </div>
         <div class="flex w-full flex-col gap-2 lg:flex-row lg:items-end xl:w-auto xl:shrink-0">
           <div class="grid w-full grid-cols-2 gap-2 rounded-xl border border-primary/10 bg-default/70 p-2 sm:w-[28rem] lg:shrink-0">
-            <UFormField :label="t('monthly.postSelectionCount', { selected: selectedQuantity, total: remainingPosts })" size="xs" class="min-w-0">
+            <UFormField :label="t('content.filterPosts')" size="xs" class="min-w-0">
               <LiveInputNumber v-model="selectedQuantity" size="lg" :min="0" :max="remainingPosts" class="w-full" />
             </UFormField>
-            <UFormField :label="t('monthly.videoSelectionCount', { selected: selectedVideoQuantity, total: remainingVideos })" size="xs" class="min-w-0">
+            <UFormField :label="t('content.filterVideos')" size="xs" class="min-w-0">
               <LiveInputNumber
 v-model="selectedVideoQuantity"
                 size="lg"
@@ -1130,14 +1137,15 @@ v-model="selectedVideoQuantity"
               />
             </UFormField>
           </div>
+          <p class="-mt-2 text-xs text-muted">{{ t('monthly.remainingThisMonth', { posts: remainingPosts, videos: remainingVideos }) }}</p>
           <UButton
             class="w-full justify-center whitespace-nowrap lg:mb-2 lg:w-80 lg:shrink-0"
             :loading="busy"
             :disabled="selectedQuantity + selectedVideoQuantity < 1"
-            icon="i-lucide-plus"
+            trailing-icon="i-lucide-arrow-right"
             @click="configureMore"
           >
-            {{ generateMoreLabel }}
+            {{ t('common.continue') }}
           </UButton>
         </div>
       </div>
@@ -1146,22 +1154,14 @@ v-model="selectedVideoQuantity"
     <div v-else class="space-y-4 border-t border-default p-4">
       <div class="flex items-center justify-between gap-3">
         <h3 class="text-sm font-semibold text-highlighted">
-          {{ extendable ? t('monthly.generateMoreTitle') : t('monthly.readyToPrepare') }}
+          {{ configuringMore ? t('monthly.choosePhotosTitle') : extendable ? t('monthly.generateMoreTitle') : t('monthly.readyToPrepare') }}
         </h3>
-        <UButton
-          v-if="configuringMore"
-          type="button"
-          size="xs"
-          color="neutral"
-          variant="ghost"
-          icon="i-lucide-x"
-          :aria-label="t('common.cancel')"
-          @click="configuringMore = false"
-        />
       </div>
       <!-- Two equal tiles: what each one counts sits right above its stepper,
            so the pair reads the same on a phone and on a wide screen. -->
-      <div class="grid grid-cols-2 gap-2 sm:gap-3">
+      <!-- The count was chosen on the step before; here it is only restated. -->
+      <p v-if="configuringMore" class="-mt-2 text-sm text-muted">{{ requestSummary }}</p>
+      <div v-else class="grid grid-cols-2 gap-2 sm:gap-3">
         <div class="rounded-xl border border-default bg-elevated/40 p-3">
           <p class="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted">
             <UIcon name="i-lucide-image" class="size-3.5 text-primary" />{{ t('monthly.quantityLabel') }}
@@ -1186,136 +1186,74 @@ v-model="selectedVideoQuantity"
         ref="photoTile"
         class="scroll-mt-24 rounded-xl border border-default bg-elevated/40 p-3"
       >
-        <!-- One tab per kind the request makes, each saying what its photos
-             become and how many are chosen. A kind with none asked is hidden. -->
-        <div class="grid gap-1 rounded-md bg-elevated p-1" :class="selectedQuantity && selectedVideoQuantity ? 'grid-cols-2' : 'grid-cols-1'" role="tablist">
-          <UButton
-            v-for="tab in ([
-              { kind: 'post' as const, show: selectedQuantity > 0, icon: 'i-lucide-image', label: t('monthly.photosForPostsTab'), short: t('monthly.photosForPostsShort'), count: selectedPhotoIds.length, of: selectedQuantity },
-              { kind: 'video' as const, show: selectedVideoQuantity > 0, icon: 'i-lucide-clapperboard', label: t('monthly.photosForVideosTab'), short: t('monthly.photosForVideosShort'), count: selectedVideoPhotoIds.length, of: selectedVideoQuantity },
-            ]).filter((item) => item.show)"
-            :key="tab.kind"
-            block
-            size="sm"
-            role="tab"
-            :aria-selected="pickFor === tab.kind"
-            :icon="tab.icon"
-            :color="pickFor === tab.kind ? 'primary' : 'neutral'"
-            :variant="pickFor === tab.kind ? 'solid' : 'ghost'"
-            class="min-w-0 justify-center"
-            @click="pickFor = tab.kind"
+        <!-- One place per post and per video, filled in turn: the place with
+             the green frame takes the next photograph tapped below. A video
+             can take several photographs, in order, the first being its main. -->
+        <p class="text-sm text-muted">{{ t('monthly.slotHint') }}</p>
+        <div class="mt-3 flex flex-wrap gap-3 pr-2 pt-2">
+          <div
+            v-for="slot in photoSlots"
+            :key="`${slot.kind}-${slot.index}`"
+            class="relative flex shrink-0 flex-col items-center gap-1.5 rounded-lg border p-2 transition"
+            :class="slot.active ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-default bg-default'"
           >
-            <span class="truncate sm:hidden">{{ tab.short }}</span>
-            <span class="hidden truncate sm:inline">{{ tab.label }}</span>
-            <span class="shrink-0 tabular-nums opacity-80">{{ tab.count }}/{{ tab.of }}</span>
-          </UButton>
-        </div>
-        <p v-if="photoMode === 'auto' && pickFor === 'post'" class="mt-2 text-xs text-muted">{{ t('monthly.aiPicksIfEmpty') }}</p>
-        <!-- With videos, one video is filled at a time and this panel says
-             which: its number and photographs, with arrows and dots to move
-             between the videos. It takes the place of the posts tab's note,
-             above the photographs. -->
-        <div
-          v-if="selectedVideoQuantity && pickFor === 'video'"
-          class="mt-2 rounded-md border border-default bg-default p-2.5"
-        >
-          <div class="flex items-center gap-1">
+            <!-- A filled place empties; an empty one leaves the request. -->
+            <UButton
+              v-if="slot.ids.length || photoSlots.length > 1"
+              color="neutral"
+              variant="outline"
+              size="xs"
+              icon="i-lucide-x"
+              class="absolute -right-2 -top-2 z-10 size-6 justify-center rounded-full bg-default p-0 shadow-sm"
+              :ui="{ leadingIcon: 'size-3.5' }"
+              :aria-label="slot.ids.length ? t('monthly.clearSlot', { name: slot.label }) : t('monthly.removeSlot', { name: slot.label })"
+              @click="slot.ids.length ? clearSlot(slot.kind, slot.index) : removeSlot(slot.kind, slot.index)"
+            />
             <UButton
               color="neutral"
               variant="ghost"
-              size="sm"
-              icon="i-lucide-chevron-left"
-              :aria-label="t('common.previous')"
-              :disabled="activeVideo === 0"
-              @click="activeVideo--"
-            />
-            <div class="min-w-0 flex-1">
-              <p class="flex items-center gap-1.5 text-sm font-semibold text-highlighted">
-                <UIcon name="i-lucide-clapperboard" class="size-4 shrink-0 text-primary" />
-                {{ t('monthly.videoCardTitle', { number: activeVideo + 1 }) }}
-                <span class="font-normal text-muted">/ {{ selectedVideoQuantity }}</span>
-              </p>
-              <p class="truncate text-xs" :class="videoGroups[activeVideo]?.length ? 'text-primary' : 'text-muted'">
-                {{ videoGroups[activeVideo]?.length
-                  ? t('monthly.videoPhotoCount', { count: videoGroups[activeVideo]!.length, max: maxVideoPhotos })
-                  : t('monthly.videoSlotHint') }}
-              </p>
-            </div>
-            <div v-if="selectedVideoQuantity > 1" class="hidden items-center gap-1 px-1 sm:flex">
-              <UButton
-                v-for="card in selectedVideoQuantity"
-                :key="card"
-                color="neutral"
-                variant="link"
-                size="xs"
-                class="p-0.5"
-                :aria-label="t('monthly.videoCardTitle', { number: card })"
-                :aria-current="activeVideo === card - 1 ? 'step' : undefined"
-                @click="activeVideo = card - 1"
+              class="flex min-h-12 items-center gap-1 rounded-md p-0 hover:bg-transparent sm:min-h-16"
+              :aria-pressed="slot.active"
+              :aria-label="slot.label"
+              @click="selectSlot(slot.kind, slot.index)"
+            >
+              <span
+                v-if="!slot.ids.length"
+                class="grid size-12 place-items-center rounded-md border border-dashed border-accented text-muted sm:size-16"
               >
+                <UIcon :name="slot.kind === 'post' ? 'i-lucide-image' : 'i-lucide-clapperboard'" class="size-5" />
+              </span>
+              <span v-for="(id, order) in slot.ids" :key="id" class="relative">
+                <MediaImage :src="photoById(id)?.url || ''" alt="" fit="cover" width="64" height="64" class="size-12 rounded-md sm:size-16" />
                 <span
-                  class="block h-1.5 rounded-full transition-all"
-                  :class="[
-                    activeVideo === card - 1 ? 'w-4' : 'w-1.5',
-                    videoGroups[card - 1]?.length ? 'bg-primary' : 'bg-accented',
-                  ]"
-                />
-              </UButton>
-            </div>
-            <UButton
-              color="neutral"
-              :variant="videoGroups[activeVideo]?.length && activeVideo < selectedVideoQuantity - 1 ? 'soft' : 'ghost'"
-              size="sm"
-              icon="i-lucide-chevron-right"
-              :aria-label="t('common.next')"
-              :disabled="activeVideo >= selectedVideoQuantity - 1"
-              @click="activeVideo++"
-            />
-          </div>
-          <div
-            v-if="!videoGroups[activeVideo]?.length && !freeVideoPhotos.length"
-            class="mt-2.5 rounded-md bg-warning/10 px-2.5 py-2 text-xs text-warning"
-          >
-            {{ t('monthly.noFreeVideoPhotos') }}
-          </div>
-          <!-- The photographs of this video, in order: tap to see one large,
-               × to take it out. -->
-          <div v-if="videoGroups[activeVideo]?.length" class="mt-2.5 flex flex-wrap gap-2.5 pl-1 pt-1">
-            <div v-for="(id, index) in videoGroups[activeVideo]" :key="id" class="relative">
-              <UButton
-                color="neutral"
-                variant="ghost"
-                class="relative size-14 overflow-hidden rounded-md p-0"
-                :aria-label="t('monthly.previewPhoto', { name: photoById(id)?.name || '' })"
-                @click="preview = { ids: [...videoGroups[activeVideo]!], index }"
-              >
-                <MediaImage :src="photoById(id)?.url || ''" alt="" fit="cover" width="56" height="56" class="size-full" />
-                <span class="absolute bottom-1 left-1 flex size-4 items-center justify-center rounded-full bg-primary text-[9px] font-semibold text-inverted">{{ index + 1 }}</span>
-              </UButton>
-              <UButton
-                color="neutral"
-                variant="outline"
-                size="xs"
-                icon="i-lucide-x"
-                class="absolute -right-1.5 -top-1.5 size-5 justify-center rounded-full bg-default p-0 shadow-sm"
-                :ui="{ leadingIcon: 'size-3' }"
-                :aria-label="t('monthly.removePhoto', { name: photoById(id)?.name || '' })"
-                @click="togglePhoto(id, 'video')"
-              />
-            </div>
+                  v-if="slot.kind === 'video'"
+                  class="absolute bottom-1 left-1 grid size-4 place-items-center rounded-full bg-primary text-[10px] font-semibold text-inverted"
+                  >{{ order + 1 }}</span
+                >
+              </span>
+            </UButton>
+            <span class="flex items-center gap-1 text-xs font-medium" :class="slot.active ? 'text-primary' : 'text-toned'">
+              {{ slot.label }}
+            </span>
           </div>
         </div>
-        <!-- One video at a time takes photographs; the first one is its main. -->
-        <!-- p-1/-m-1: the ring of a chosen photograph is drawn outside it, and a
-             scroll container clips anything outside its padding box. -->
-        <div class="-m-1 mt-2 flex gap-2 overflow-x-auto p-1 pb-2">
+        <div
+          v-if="pickFor === 'video' && !videoGroups[activeVideo]?.length && !freeVideoPhotos.length"
+          class="mt-2 rounded-md bg-warning/10 px-2.5 py-2 text-sm text-warning"
+        >
+          {{ t('monthly.noFreeVideoPhotos') }}
+        </div>
+        <!-- Large tiles that wrap, so every photograph is seen without
+             scrolling sideways. On a phone only the photographs scroll, so
+             the places above stay in sight while choosing. -->
+        <div class="-mx-1 mt-3 grid max-h-[50dvh] grid-cols-2 gap-2 overflow-y-auto overscroll-contain p-1 sm:mx-0 sm:max-h-none sm:grid-cols-3 sm:gap-3 sm:overflow-visible sm:p-0 lg:grid-cols-5">
           <UButton
             v-for="asset in originalPhotos"
             :key="asset.id"
             type="button"
             color="neutral"
             variant="ghost"
-            class="relative size-16 shrink-0 overflow-hidden rounded-md p-0 transition sm:size-20"
+            class="relative aspect-square w-full overflow-hidden rounded-lg p-0 transition"
             :class="[
               tileChosen(asset.id) ? 'ring-2 ring-primary ring-offset-2 ring-offset-default' : '',
               tileLocked(asset.id) ? 'opacity-40' : '',
@@ -1325,25 +1263,35 @@ v-model="selectedVideoQuantity"
             :disabled="tileLocked(asset.id)"
             @click="togglePhoto(asset.id, pickFor)"
           >
-            <MediaImage :src="asset.url" :alt="asset.name" fit="cover" width="80" height="80" class="size-full" />
+            <MediaImage :src="asset.url" :alt="asset.name" fit="cover" width="240" height="240" class="size-full" />
             <span
               v-if="tileBadge(asset.id)"
-              class="absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-semibold shadow"
+              class="absolute right-1.5 top-1.5 flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-semibold shadow"
               :class="tileChosen(asset.id) ? 'bg-primary text-inverted' : 'bg-black/60 text-white'"
             >{{ tileBadge(asset.id) }}</span>
           </UButton>
         </div>
       </div>
       <!-- On a phone the button stays in reach at the bottom of the screen. -->
-      <div class="sticky bottom-0 z-10 -mx-4 -mb-4 border-t border-default bg-default/95 px-4 py-3 backdrop-blur sm:static sm:m-0 sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
+      <div class="sticky bottom-0 z-10 -mx-4 -mb-4 flex gap-2 border-t border-default bg-default/95 px-4 py-3 backdrop-blur sm:static sm:m-0 sm:justify-between sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
+        <UButton
+          v-if="configuringMore"
+          size="lg"
+          color="neutral"
+          variant="outline"
+          icon="i-lucide-arrow-left"
+          @click="configuringMore = false"
+        >
+          {{ t('common.back') }}
+        </UButton>
         <UButton
           block
           size="lg"
           :loading="busy"
-          :icon="nextStep.kind === 'ready' ? 'i-lucide-sparkles' : nextStep.kind === 'upload' ? 'i-lucide-upload' : 'i-lucide-arrow-right'"
+          :icon="nextStep.kind === 'ready' ? 'i-lucide-plus' : nextStep.kind === 'upload' ? 'i-lucide-upload' : 'i-lucide-arrow-right'"
           :color="nextStep.kind === 'ready' ? 'primary' : 'neutral'"
           :variant="nextStep.kind === 'ready' ? 'solid' : 'outline'"
-          class="justify-center sm:ml-auto sm:flex sm:w-auto sm:px-8"
+          class="flex-1 justify-center sm:ml-auto sm:flex sm:w-auto sm:flex-none sm:px-8"
           @click="runNextStep"
         >
           {{ nextStepLabel }}
@@ -1351,6 +1299,32 @@ v-model="selectedVideoQuantity"
       </div>
     </div>
 
+    <!-- Starting over clears drafts: kept quiet at the foot of the card, never
+     leading the page. -->
+    <div v-if="planner && plan && plan.status !== 'cancelled'" class="flex justify-end gap-1 border-t border-default px-3 py-2">
+
+      <UButton
+        v-if="active"
+        color="neutral"
+        variant="ghost"
+        size="sm"
+        icon="i-lucide-pause"
+        :loading="busy"
+        @click="act('pause')"
+      >
+        {{ t('legacy.pause') }}
+      </UButton>
+      <UButton
+        color="neutral"
+        variant="ghost"
+        size="sm"
+        icon="i-lucide-rotate-ccw"
+        :disabled="busy"
+        @click="resetOpen = true"
+      >
+        {{ t('legacy.startOver') }}
+      </UButton>
+    </div>
     <UModal
       v-if="preview && previewPhoto"
       :open="!!preview"
@@ -1447,55 +1421,19 @@ v-model="selectedVideoQuantity"
       :description="t('monthly.planResearchDescription')"
     >
       <template #body>
-        <div class="mx-auto w-full max-w-6xl space-y-8 py-2 sm:py-6">
-          <div class="flex flex-col justify-between gap-4 rounded-2xl border border-primary/15 bg-primary/5 p-4 sm:flex-row sm:items-center">
-            <div>
-              <p class="text-sm font-semibold text-highlighted">{{ t('monthly.reportTitle') }}</p>
-              <p class="mt-1 text-sm leading-6 text-muted">{{ t('monthly.reportDescription') }}</p>
-            </div>
-            <div class="flex flex-wrap gap-2">
-              <UButton
-                v-if="plan?.research"
-                color="neutral"
-                variant="outline"
-                icon="i-lucide-file-text"
-                :loading="exporting === 'research'"
-                @click="downloadReport('research')"
-              >
-                {{ t('monthly.exportResearchPdf') }}
+        <div class="mx-auto w-full max-w-6xl space-y-6 py-2 sm:py-6">
+          <!-- One download for both reports; the plan itself is the page. -->
+          <div v-if="plan?.strategy || plan?.research" class="flex justify-end">
+            <UDropdownMenu
+              :items="[
+                ...(plan?.strategy ? [{ label: t('monthly.exportStrategyPdf'), icon: 'i-lucide-file-down', onSelect: () => downloadReport('strategy') }] : []),
+                ...(plan?.research ? [{ label: t('monthly.exportResearchPdf'), icon: 'i-lucide-file-text', onSelect: () => downloadReport('research') }] : []),
+              ]"
+            >
+              <UButton color="neutral" variant="outline" icon="i-lucide-download" :loading="!!exporting">
+                {{ t('monthly.downloadPdf') }}
               </UButton>
-              <UButton
-                v-if="plan?.strategy"
-                color="primary"
-                variant="solid"
-                icon="i-lucide-file-down"
-                :loading="exporting === 'strategy'"
-                @click="downloadReport('strategy')"
-              >
-                {{ t('monthly.exportStrategyPdf') }}
-              </UButton>
-            </div>
-          </div>
-          <div class="grid gap-4 sm:grid-cols-3">
-            <div class="rounded-xl border border-default bg-elevated/40 p-4">
-              <span class="text-xs font-medium text-muted">{{ t('common.status') }}</span>
-              <strong class="mt-2 flex items-center gap-2 text-sm font-semibold text-highlighted">
-                <UIcon name="i-lucide-circle-check" class="size-4 text-success" />
-                {{ t('legacy.researchComplete') }}
-              </strong>
-            </div>
-            <div class="rounded-xl border border-default bg-elevated/40 p-4">
-              <span class="text-xs font-medium text-muted">{{ t('monthly.sourcesConsulted') }}</span>
-              <strong class="mt-1.5 block text-lg font-semibold text-highlighted">
-                {{ plan?.research?.sources.length || 0 }}
-              </strong>
-            </div>
-            <div class="rounded-xl border border-default bg-elevated/40 p-4">
-              <span class="text-xs font-medium text-muted">{{ t('monthly.usage') }}</span>
-              <strong class="mt-2 block text-sm font-semibold text-highlighted">
-                {{ t('monthly.usageDetails') }}
-              </strong>
-            </div>
+            </UDropdownMenu>
           </div>
 
           <LazyMonthlyStrategyView
