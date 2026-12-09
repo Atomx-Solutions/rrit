@@ -721,6 +721,10 @@ td {
   font-size: clamp(28px, 2.1vw, 38px);
   margin-bottom: 10px;
 }
+/* Without a description line the form keeps the same distance from the title. */
+.auth-form h1 + form {
+  margin-top: 28px;
+}
 .auth-form > p {
   color: var(--muted);
   margin-bottom: 30px;
@@ -785,13 +789,13 @@ td {
   .auth-layout {
     display: block;
   }
+
   .auth-story {
     min-height: auto;
-    gap: 48px;
-    padding: 28px 22px 40px;
+    padding: 20px 22px;
   }
   .auth-story-content {
-    margin-block: 24px 0;
+    display: none;
   }
   .auth-story h2 {
     font-size: clamp(34px, 10vw, 46px);
@@ -803,7 +807,7 @@ td {
   }
   .auth-form {
     max-width: 600px;
-    padding: 48px 22px 56px;
+    padding: 24px 22px 56px;
   }
   .public-section {
     padding: 45px 22px;
