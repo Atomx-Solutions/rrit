@@ -17,7 +17,7 @@ const chrome = inject(dashboardKey)
 if (!chrome) throw new Error('DashboardPage requires the dashboard layout')
 const { sidebarOpen, notificationsOpen } = chrome
 const { base, storageError, syncing } = useWorkspace()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { watchError } = useFormFeedback()
 watchError(storageError, 'error')
 const { data: headerUsage } = useHeaderUsage()
@@ -29,6 +29,10 @@ const { unread: unreadNotifications } = useNotifications()
 // reminder reads the same settled balance: a running generation reserves
 // credits for a moment, and that is not a balance the customer has run out of.
 const credits = computed(() => headerUsage.value?.credits?.remaining)
+// Grouped by the reader's language (3 971 / 3.971), so a large balance reads at a glance.
+const creditsLabel = computed(() =>
+  typeof credits.value === 'number' ? new Intl.NumberFormat(locale.value).format(credits.value) : '—',
+)
 // `basis` rather than `flex-1` on the description: the row has to decide to
 // wrap before it decides to squeeze. With flex-1 the editor's three actions
 // left the description about sixty pixels wide, one word per line and
@@ -106,12 +110,6 @@ onBeforeUnmount(stopCreditRefresh)
           />
         </template>
         <template #right>
-          <div class="hidden xl:flex items-center flex-wrap gap-2"><slot name="actions" /></div>
-          <USeparator
-            v-if="$slots.actions"
-            orientation="vertical"
-            class="hidden xl:block h-5 mx-1"
-          />
           <!-- On a phone search is at the top of the menu, which leaves the title room. -->
           <UDashboardSearchButton
             :collapsed="true"
@@ -122,20 +120,19 @@ onBeforeUnmount(stopCreditRefresh)
           />
           <!-- On a phone the balance shows only its figure, so the page title
                keeps room; the word is still read out. -->
+          <!-- The balance reads as plain text, like a figure in a statement, and
+               still opens billing. -->
           <UTooltip :text="t('dashboard.aiBalance')">
-            <UButton
+            <ULink
               :to="`${base}/billing`"
-              color="neutral"
-              variant="soft"
-              size="sm"
-              icon="i-lucide-coins"
-              :aria-label="`${credits ?? '—'} ${t('dashboard.credits')}`"
-              class="tabular-nums"
+              :aria-label="`${creditsLabel} ${t('dashboard.credits')}`"
+              class="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-sm text-muted tabular-nums hover:text-highlighted"
             >
-              {{ credits ?? '—' }}<span class="hidden sm:inline">&nbsp;{{ t('dashboard.credits') }}</span>
-            </UButton>
+              <UIcon name="i-lucide-zap" class="size-4 text-primary" />
+              <span class="font-medium text-highlighted">{{ creditsLabel }}</span>
+              <span class="hidden sm:inline">{{ t('dashboard.credits') }}</span>
+            </ULink>
           </UTooltip>
-          <UColorModeButton :aria-label="t('dashboard.changeAppearance')" color="neutral" variant="ghost" />
           <!-- The bell carries how many things need attention; package, credit
                and trial reminders are listed there instead of on every page. -->
           <UChip :text="unreadNotifications" :show="unreadNotifications > 0" size="3xl" color="error" inset>
@@ -147,6 +144,11 @@ onBeforeUnmount(stopCreditRefresh)
               @click="notificationsOpen = true"
             />
           </UChip>
+          <!-- The page's main action closes the row on the right, after a thin rule. -->
+          <template v-if="$slots.actions">
+            <span class="hidden xl:block h-5 w-px bg-(--ui-border) mx-1" aria-hidden="true" />
+            <div class="hidden xl:flex items-center gap-2"><slot name="actions" /></div>
+          </template>
         </template>
       </UDashboardNavbar>
       <!-- Below xl the navbar has no room for the page actions. They share the
@@ -177,8 +179,11 @@ onBeforeUnmount(stopCreditRefresh)
       </div>
     </template>
     <template #footer>
+      <!-- On a phone the bar takes room for nothing to act on, so it shows only
+           while changes are being saved. -->
       <div
-        class="flex items-center gap-2 border-t border-default px-3 sm:px-4 py-1.5 text-[11px] text-muted bg-elevated/25"
+        :class="syncing ? 'flex' : 'hidden sm:flex'"
+        class="items-center gap-2 border-t border-default px-3 sm:px-4 py-1.5 text-[11px] text-muted bg-elevated/25"
       >
         <UIcon name="i-lucide-info" class="size-3.5 shrink-0" />
         <span role="status">{{ syncing ? t('dashboard.savingStatus') : t('dashboard.savedStatus') }}</span>

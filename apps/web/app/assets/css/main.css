@@ -1066,3 +1066,15 @@ td {
     font-size: 93.75%;
   }
 }
+
+/* One icon treatment across the app: a quiet framed tile in the brand colour,
+   used on the overview and in the notifications. A tone class may recolour it. */
+.icon-tile {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 8px;
+  color: var(--ui-primary);
+  border: 1px solid var(--ui-border);
+  background: var(--ui-bg-elevated);
+}

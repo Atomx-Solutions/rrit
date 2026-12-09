@@ -39,13 +39,19 @@ onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', refreshConnectionsWhenVisible)
   window.removeEventListener('focus', refreshConnectionsWhenVisible)
 })
-const reviews = computed(() => data.value.posts.filter((p) => p.status === 'review'))
+// Waiting for the business by the same rule as the planner card: a draft or a
+// post sent for approval, unless its video or publishing failed.
+const waiting = computed(() =>
+  data.value.posts.filter(
+    (post) => ['draft', 'review'].includes(post.status) && post.status !== 'failed' && post.video?.status !== 'failed',
+  ),
+)
+const waitingPreview = computed(() => waiting.value.filter((post) => post.image).slice(0, 4))
 const upcoming = computed(() =>
   data.value.posts
     .filter((p) => p.status === 'scheduled')
     .sort((a, b) => (a.scheduledAt || '').localeCompare(b.scheduledAt || '')),
 )
-
 const chartDays = 14
 const chartBaseline = 40
 
@@ -171,33 +177,63 @@ const readoutStyle = computed(() => {
     transform: `translate(-${x}%, -150%)`,
   }
 })
+const published = computed(() => data.value.posts.filter((p) => p.status === 'published').length)
+const anyNetworkConnected = computed(
+  () => connectionView.value === 'connected' || !!instagramAccount.value || tiktok.value?.connection?.status === 'connected',
+)
+// One card says what to do now, so the page answers "what next?" first.
+const nextStep = computed(() => {
+  const planner = monthlyPlannerPath(base.value)
+  if (!data.value.posts.length)
+    return { kind: 'first', icon: 'i-lucide-sparkles', title: t('overview.firstPostsTitle'), text: t('overview.firstPostsText'), action: t('overview.firstPostsAction'), to: planner }
+  if (waiting.value.length)
+    return {
+      kind: 'review',
+      icon: 'i-lucide-file-check',
+      title: counted('monthly.postsAwaitingApproval', waiting.value.length, {}),
+      text: t('overview.reviewText'),
+      action: t('overview.reviewAction'),
+      to: `${base.value}/content`,
+    }
+  if (upcoming.value[0]) return { kind: 'upcoming' as const }
+  if (connectionView.value !== 'loading' && !anyNetworkConnected.value)
+    return { kind: 'connect', icon: 'i-lucide-link', title: t('overview.connectTitle'), text: t('overview.connectText'), action: t('overview.connectAction'), to: `${base.value}/social-posts` }
+  return { kind: 'more', icon: 'i-lucide-sparkles', title: t('overview.moreTitle'), text: t('overview.moreText'), action: t('content.createPost'), to: planner }
+})
 const summaries = computed(() => [
+  { label: t('overview.awaitingApproval'), value: waiting.value.length, icon: 'i-lucide-clipboard-check', to: `${base.value}/content` },
+  { label: t('overview.scheduled'), value: upcoming.value.length, icon: 'i-lucide-calendar-clock', to: `${base.value}/calendar` },
+  { label: t('overview.published'), value: published.value, icon: 'i-lucide-rocket', to: `${base.value}/content?status=published` },
+])
+// Each network in one row: a small spinner while its status is still loading.
+const networks = computed(() => [
   {
-    label: t('overview.allPosts'),
-    value: data.value.posts.length,
-    icon: 'i-lucide-files',
-    to: `${base.value}/content`,
+    name: 'Instagram',
+    logo: 'instagram',
+    loading: connectionView.value === 'loading' && !instagram.value,
+    connected: !!instagramAccount.value,
+    detail: instagramAccount.value ? `@${instagramAccount.value}` : '',
+    to: `${base.value}/social-posts?channel=Instagram`,
   },
   {
-    label: t('overview.awaitingApproval'),
-    value: reviews.value.length,
-    icon: 'i-lucide-file-check',
-    to: `${base.value}/content?status=review`,
+    name: 'Facebook',
+    logo: 'facebook',
+    loading: connectionView.value === 'loading',
+    connected: connectionView.value === 'connected',
+    detail: connectionView.value === 'connected' ? meta.value?.connection?.pageName || '' : '',
+    to: `${base.value}/social-posts?channel=Facebook`,
   },
   {
-    label: t('overview.drafts'),
-    value: data.value.posts.filter((p) => p.status === 'draft').length,
-    icon: 'i-lucide-file-pen-line',
-    to: `${base.value}/content?status=draft`,
-  },
-  {
-    label: t('overview.scheduled'),
-    value: upcoming.value.length,
-    icon: 'i-lucide-calendar-days',
-    to: `${base.value}/calendar`,
+    name: 'TikTok',
+    logo: 'tiktok',
+    loading: !tiktok.value,
+    connected: tiktok.value?.connection?.status === 'connected',
+    detail: '',
+    to: `${base.value}/social-posts?channel=TikTok`,
   },
 ])
 </script>
+
 <template>
   <DashboardPage
     :title="t('overview.title')"
@@ -205,252 +241,223 @@ const summaries = computed(() => [
     :toolbar-border="false"
   >
     <template #actions
-      ><UButton :to="monthlyPlannerPath(base)" variant="outline" icon="i-lucide-plus">{{
+      ><UButton :to="monthlyPlannerPath(base)" icon="i-lucide-plus">{{
         t('content.createPost')
       }}</UButton></template
     >
-    <UPageGrid class="grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-px">
-      <UPageCard
-        v-for="summary in summaries"
-        :key="summary.label"
-        :to="summary.to"
-        :aria-label="`${summary.label}: ${summary.value}`"
-        variant="outline"
-        class="lg:rounded-none lg:first:rounded-l-lg lg:last:rounded-r-lg hover:z-1"
-        :ui="{ container: 'p-4 sm:p-5 gap-4' }"
-      >
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-xs sm:text-sm text-muted">{{ summary.label }}</span>
-          <UIcon :name="summary.icon" class="size-4 shrink-0 text-primary" />
-        </div>
-        <span class="text-3xl font-semibold text-highlighted tabular-nums">{{
-          summary.value
-        }}</span>
-      </UPageCard>
-    </UPageGrid>
-
-    <UCard :ui="{ body: 'p-0 sm:p-0' }" class="overflow-hidden">
-      <div class="flex flex-wrap items-start justify-between gap-4 px-5 pt-5 sm:px-6 sm:pt-6">
-        <div>
-          <div class="flex items-center gap-2">
-            <UIcon name="i-lucide-chart-spline" class="size-4 text-primary" />
-            <h2 class="text-sm font-semibold">{{ t('overview.activityTitle') }}</h2>
+    <!-- Phone: one column, next step first. Large screens: the next step and
+         the networks side by side, then the counts and the chart full width. -->
+    <div class="grid gap-4 lg:grid-cols-3 lg:gap-5">
+      <UCard v-if="nextStep.kind === 'upcoming' && upcoming[0]" class="lg:col-span-2" :ui="{ body: 'p-5 sm:p-6' }">
+        <p class="text-sm font-medium text-primary mb-3">{{ t('overview.nextPost') }}</p>
+        <ULink :to="`${base}/content/${upcoming[0].id}`" class="flex items-center gap-4 group">
+          <MediaImage :src="upcoming[0].image" alt="" width="72" height="72" class="size-18 shrink-0 rounded-md object-cover" />
+          <div class="min-w-0 flex-1">
+            <p class="text-sm text-muted mb-1">
+              {{ formatDate(upcoming[0].scheduledAt!, data.preferences.timezone, false, locale) }} · {{ upcoming[0].channel }}
+            </p>
+            <h2 class="text-base font-semibold text-highlighted group-hover:text-primary">{{ upcoming[0].title }}</h2>
           </div>
-          <p class="mt-1 text-sm text-muted">{{ t('overview.activityDescription') }}</p>
+          <UIcon name="i-lucide-chevron-right" class="size-5 text-muted shrink-0" />
+        </ULink>
+      </UCard>
+      <UCard v-else-if="nextStep.kind !== 'upcoming'" class="overflow-hidden lg:col-span-2" :ui="{ body: 'p-0 sm:p-0' }">
+        <div class="relative p-5 sm:p-7">
+          <p class="relative text-sm font-medium text-primary">{{ t('overview.nextStep') }}</p>
+          <h2 class="relative mt-1 text-xl sm:text-2xl font-semibold text-highlighted leading-tight">
+            {{ nextStep.title }}
+          </h2>
+          <p class="relative mt-1.5 text-sm text-muted">{{ nextStep.text }}</p>
+          <!-- The posts waiting are shown, so the business sees what it is about to review. -->
+          <div v-if="nextStep.kind === 'review'" class="relative mt-5 flex items-center">
+            <MediaImage
+              v-for="(post, index) in waitingPreview"
+              :key="post.id"
+              :src="post.image"
+              alt=""
+              width="56"
+              height="56"
+              class="size-14 rounded-lg object-cover ring-2 ring-(--ui-bg) shadow-sm"
+              :class="index ? '-ml-3' : ''"
+            />
+            <span
+              v-if="waiting.length > waitingPreview.length"
+              class="-ml-3 grid size-14 place-items-center rounded-lg bg-elevated text-sm font-semibold text-highlighted ring-2 ring-(--ui-bg)"
+              >+{{ waiting.length - waitingPreview.length }}</span
+            >
+          </div>
+          <UButton :to="nextStep.to" size="lg" block class="relative mt-5 sm:w-auto sm:inline-flex" trailing-icon="i-lucide-arrow-right">{{
+            nextStep.action
+          }}</UButton>
         </div>
-        <UBadge
-          color="primary"
-          variant="subtle"
-          :label="counted('overview.activityPosts', activityTotal, {})"
-        />
-      </div>
+      </UCard>
 
-      <div class="px-5 pb-5 pt-4 sm:px-6 sm:pb-6">
-        <div class="relative h-56 overflow-hidden rounded-lg border border-default bg-elevated/20">
-          <svg
-            class="absolute inset-0 h-full w-full"
-            viewBox="0 0 100 44"
-            preserveAspectRatio="none"
-            role="img"
-            :aria-label="t('overview.activityDescription')"
-          >
-            <defs>
-              <linearGradient id="overview-activity-fill" x1="0" y1="0" x2="0" y2="1">
-                <stop
-                  offset="0%"
-                  class="text-primary"
-                  stop-color="currentColor"
-                  stop-opacity="0.22"
-                />
-                <stop
-                  offset="100%"
-                  class="text-primary"
-                  stop-color="currentColor"
-                  stop-opacity="0.01"
-                />
-              </linearGradient>
-              <pattern
-                id="overview-activity-grid"
-                width="5"
-                height="11"
-                patternUnits="userSpaceOnUse"
-              >
-                <path d="M 5 0 L 0 0 0 11" fill="none" class="stroke-default" stroke-width="0.12" />
-              </pattern>
-            </defs>
-            <rect width="100" height="44" fill="url(#overview-activity-grid)" />
-            <path :d="activityAreaPath" fill="url(#overview-activity-fill)" class="text-primary" />
-            <path
-              :d="activityPath"
-              fill="none"
-              class="stroke-primary opacity-20"
-              stroke-width="4"
-              vector-effect="non-scaling-stroke"
-            />
-            <path
-              :d="activityPath"
-              fill="none"
-              class="stroke-primary"
-              stroke-width="1.25"
-              vector-effect="non-scaling-stroke"
-            />
-          </svg>
-          <!-- The day being read: a guide down to the axis and its point on the curve. -->
-          <div
-            class="pointer-events-none absolute inset-y-0 w-px -translate-x-1/2 border-l border-dashed border-primary/40 transition-[left] duration-200 ease-out"
-            :style="{ left: hoveredStyle.left }"
-          />
-          <div
-            class="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary ring-4 ring-primary/25 transition-[left,top] duration-200 ease-out"
-            :style="hoveredStyle"
-          />
-          <!-- One hit area per day, so every point can be read on mouse and on touch. -->
-          <div class="absolute inset-0 flex">
-            <UButton
-              v-for="day in activity"
-              :key="`hit-${day.key}`"
-              color="neutral"
-              variant="link"
-              class="h-full min-w-0 flex-1 rounded-none p-0 pointer-coarse:min-w-0 focus-visible:ring-2 focus-visible:ring-primary/40"
-              :aria-label="counted('overview.activityDay', day.value, { date: day.label })"
-              @mouseenter="hoveredKey = day.key"
-              @focus="hoveredKey = day.key"
-              @click="hoveredKey = day.key"
-            />
+      <UPageGrid class="grid-cols-3 sm:grid-cols-3 gap-3 lg:col-span-3 lg:gap-px">
+        <UPageCard
+          v-for="summary in summaries"
+          :key="summary.label"
+          :to="summary.to"
+          :aria-label="`${summary.label}: ${summary.value}`"
+          variant="outline"
+          class="lg:rounded-none lg:first:rounded-l-lg lg:last:rounded-r-lg hover:z-1"
+          :ui="{ container: 'p-3 sm:p-5 gap-2 sm:gap-4 items-center text-center' }"
+        >
+          <span class="icon-tile size-9 mx-auto">
+            <UIcon :name="summary.icon" class="size-[18px]" />
+          </span>
+          <div>
+            <span class="block text-2xl sm:text-3xl font-semibold text-highlighted tabular-nums tracking-tight">{{ summary.value }}</span>
+            <span class="mt-0.5 block text-xs sm:text-sm text-muted leading-tight">{{ summary.label }}</span>
+          </div>
+        </UPageCard>
+      </UPageGrid>
+
+      <UCard :ui="{ body: 'p-0 sm:p-0' }" class="overflow-hidden lg:col-span-3">
+        <div class="flex flex-wrap items-start justify-between gap-4 px-5 pt-5 sm:px-6 sm:pt-6">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="icon-tile size-8"><UIcon name="i-lucide-chart-spline" class="size-4" /></span>
+              <h2 class="text-sm font-semibold">{{ t('overview.activityTitle') }}</h2>
+            </div>
+            <p class="mt-1 text-sm text-muted">{{ t('overview.activityDescription') }}</p>
           </div>
           <UBadge
-            color="neutral"
-            variant="solid"
-            class="pointer-events-none absolute whitespace-nowrap shadow transition-[left,top,transform] duration-200 ease-out"
-            :style="readoutStyle"
-            :label="counted('overview.activityDay', hoveredDay.value, { date: hoveredDay.label })"
+            color="primary"
+            variant="subtle"
+            :label="counted('overview.activityPosts', activityTotal, {})"
           />
-        </div>
-        <div class="mt-2 flex justify-between px-1 text-[11px] text-muted">
-          <span>{{ activity[0]?.label }}</span>
-          <span>{{ activity[Math.floor(chartDays / 2)]?.label }}</span>
-          <span>{{ activity[chartDays - 1]?.label }}</span>
         </div>
 
-        <div
-          class="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-muted"
-        >
-          <span>{{
-            counted('overview.activityPeak', activityPeak.value, { date: activityPeak.label })
-          }}</span>
-          <ULink
-            :to="`${base}/content`"
-            class="inline-flex min-h-11 items-center gap-1 font-medium text-highlighted hover:text-primary sm:min-h-0"
-          >
-            {{ t('overview.viewAllPosts') }}
-            <UIcon name="i-lucide-arrow-right" class="size-3.5" />
-          </ULink>
-        </div>
-        <p v-if="!activityTotal" class="mt-3 text-sm text-muted">
-          {{ t('overview.activityEmpty') }}
-        </p>
-      </div>
-    </UCard>
-    <UPageGrid class="grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-5">
-      <UCard :ui="{ root: 'h-full', body: 'p-4 sm:p-6 flex h-full flex-col gap-3 sm:gap-4' }">
-        <div class="flex justify-between items-center gap-3">
-          <h2 class="text-sm font-semibold">{{ t('overview.nextCalendarPost') }}</h2>
-          <UIcon name="i-lucide-calendar-days" class="size-4 text-muted" />
-        </div>
-        <ULink
-          v-if="upcoming[0]"
-          :to="`${base}/content/${upcoming[0].id}`"
-          class="flex items-center gap-4 group"
-        >
-          <MediaImage
-            :src="upcoming[0].image"
-            alt=""
-            width="64"
-            height="64"
-            class="size-16 shrink-0 rounded-md object-cover"
-          />
-          <div class="min-w-0 flex-1">
-            <p class="text-xs text-muted mb-1.5">
-              {{ formatDate(upcoming[0].scheduledAt!, data.preferences.timezone, false, locale) }} ·
-              {{ upcoming[0].channel }}
-            </p>
-            <h3 class="text-sm font-medium text-highlighted group-hover:text-primary">
-              {{ upcoming[0].title }}
-            </h3>
+        <div class="px-5 pb-5 pt-4 sm:px-6 sm:pb-6">
+          <div class="relative h-56 overflow-hidden rounded-lg border border-default bg-elevated/20">
+            <svg
+              class="absolute inset-0 h-full w-full"
+              viewBox="0 0 100 44"
+              preserveAspectRatio="none"
+              role="img"
+              :aria-label="t('overview.activityDescription')"
+            >
+              <defs>
+                <linearGradient id="overview-activity-fill" x1="0" y1="0" x2="0" y2="1">
+                  <stop
+                    offset="0%"
+                    class="text-primary"
+                    stop-color="currentColor"
+                    stop-opacity="0.22"
+                  />
+                  <stop
+                    offset="100%"
+                    class="text-primary"
+                    stop-color="currentColor"
+                    stop-opacity="0.01"
+                  />
+                </linearGradient>
+                <pattern
+                  id="overview-activity-grid"
+                  width="5"
+                  height="11"
+                  patternUnits="userSpaceOnUse"
+                >
+                  <path d="M 5 0 L 0 0 0 11" fill="none" class="stroke-default" stroke-width="0.12" />
+                </pattern>
+              </defs>
+              <rect width="100" height="44" fill="url(#overview-activity-grid)" />
+              <path :d="activityAreaPath" fill="url(#overview-activity-fill)" class="text-primary" />
+              <path
+                :d="activityPath"
+                fill="none"
+                class="stroke-primary opacity-20"
+                stroke-width="4"
+                vector-effect="non-scaling-stroke"
+              />
+              <path
+                :d="activityPath"
+                fill="none"
+                class="stroke-primary"
+                stroke-width="1.25"
+                vector-effect="non-scaling-stroke"
+              />
+            </svg>
+            <!-- The day being read: a guide down to the axis and its point on the curve. -->
+            <div
+              class="pointer-events-none absolute inset-y-0 w-px -translate-x-1/2 border-l border-dashed border-primary/40 transition-[left] duration-200 ease-out"
+              :style="{ left: hoveredStyle.left }"
+            />
+            <div
+              class="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary ring-4 ring-primary/25 transition-[left,top] duration-200 ease-out"
+              :style="hoveredStyle"
+            />
+            <!-- One hit area per day, so every point can be read on mouse and on touch. -->
+            <div class="absolute inset-0 flex">
+              <UButton
+                v-for="day in activity"
+                :key="`hit-${day.key}`"
+                color="neutral"
+                variant="link"
+                class="h-full min-w-0 flex-1 rounded-none p-0 pointer-coarse:min-w-0 focus-visible:ring-2 focus-visible:ring-primary/40"
+                :aria-label="counted('overview.activityDay', day.value, { date: day.label })"
+                @mouseenter="hoveredKey = day.key"
+                @focus="hoveredKey = day.key"
+                @click="hoveredKey = day.key"
+              />
+            </div>
+            <UBadge
+              color="neutral"
+              variant="solid"
+              class="pointer-events-none absolute whitespace-nowrap shadow transition-[left,top,transform] duration-200 ease-out"
+              :style="readoutStyle"
+              :label="counted('overview.activityDay', hoveredDay.value, { date: hoveredDay.label })"
+            />
           </div>
-          <UIcon name="i-lucide-arrow-up-right" class="size-4 text-muted shrink-0" />
+          <div class="mt-2 flex justify-between px-1 text-[11px] text-muted">
+            <span>{{ activity[0]?.label }}</span>
+            <span>{{ activity[Math.floor(chartDays / 2)]?.label }}</span>
+            <span>{{ activity[chartDays - 1]?.label }}</span>
+          </div>
+
+          <div
+            class="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-muted"
+          >
+            <span>{{
+              counted('overview.activityPeak', activityPeak.value, { date: activityPeak.label })
+            }}</span>
+            <ULink
+              :to="`${base}/content`"
+              class="inline-flex min-h-11 items-center gap-1 font-medium text-highlighted hover:text-primary sm:min-h-0"
+            >
+              {{ t('overview.viewAllPosts') }}
+              <UIcon name="i-lucide-arrow-right" class="size-3.5" />
+            </ULink>
+          </div>
+          <p v-if="!activityTotal" class="mt-3 text-sm text-muted">
+            {{ t('overview.activityEmpty') }}
+          </p>
+        </div>
+      </UCard>
+      <UCard :ui="{ body: 'p-0 sm:p-0' }" class="order-last lg:order-none lg:row-start-1 lg:col-start-3">
+        <h2 class="px-5 pt-4 pb-2 text-sm font-semibold">{{ t('overview.socialTitle') }}</h2>
+        <ULink
+          v-for="network in networks"
+          :key="network.name"
+          :to="network.to"
+          class="flex min-h-14 items-center gap-3 border-t border-default px-5 py-3 first-of-type:border-t-0 hover:bg-elevated/40"
+        >
+          <span class="grid size-9 shrink-0 place-items-center rounded-lg border border-default bg-elevated/40">
+            <InstagramLogo v-if="network.logo === 'instagram'" class="size-5" />
+            <FacebookLogo v-else-if="network.logo === 'facebook'" class="size-5" />
+            <TikTokLogo v-else class="size-5 text-highlighted" />
+          </span>
+          <span class="min-w-0 flex-1">
+            <span class="block text-sm font-medium text-highlighted">{{ network.name }}</span>
+            <span v-if="network.detail" class="block truncate text-xs text-muted">{{ network.detail }}</span>
+          </span>
+          <UIcon v-if="network.loading" name="i-lucide-loader-circle" class="size-4 animate-spin text-muted" :aria-label="t('common.loading')" />
+          <span v-else-if="network.connected" class="inline-flex items-center gap-1 text-xs font-medium text-success">
+            <UIcon name="i-lucide-check" class="size-4" />{{ t('overview.connected') }}
+          </span>
+          <span v-else class="text-sm font-medium text-primary">{{ t('overview.connectAction') }}</span>
         </ULink>
-        <p v-else class="text-sm text-muted">{{ t('overview.noUpcomingPost') }}</p>
-        <UButton
-          :to="`${base}/calendar`"
-          variant="outline"
-          color="neutral"
-          size="sm"
-          class="mt-auto self-start"
-          trailing-icon="i-lucide-arrow-right"
-          >{{ t('nav.calendar') }}</UButton
-        >
       </UCard>
-      <UCard :ui="{ root: 'h-full', body: 'p-4 sm:p-6 flex h-full flex-col gap-3 sm:gap-4' }">
-        <div class="flex justify-between items-center gap-3">
-          <div class="flex items-center gap-2"><TikTokLogo class="size-5 text-highlighted" /><h2 class="text-sm font-semibold">TikTok</h2></div>
-          <UBadge :color="tiktok?.connection?.status === 'connected' ? 'success' : 'neutral'" variant="outline" size="sm">{{ tiktok?.connection?.status === 'connected' ? t('tiktok.connected') : t('tiktok.notConnected') }}</UBadge>
-        </div>
-        <p class="text-sm text-muted leading-relaxed max-w-lg">{{ tiktok?.connection?.status === 'connected' ? t('overview.tiktokConnected') : t('overview.tiktokDescription') }}</p>
-        <UButton :to="`${base}/social-posts?channel=TikTok`" variant="outline" color="neutral" size="sm" class="mt-auto self-start" trailing-icon="i-lucide-arrow-right">{{ tiktok?.connection?.status === 'connected' ? t('nav.viewPosts') : t('overview.connectAction') }}</UButton>
-      </UCard>
-      <UCard :ui="{ root: 'h-full', body: 'p-4 sm:p-6 flex h-full flex-col gap-3 sm:gap-4' }">
-        <div class="flex justify-between items-center gap-3">
-          <div class="flex items-center gap-2"><FacebookLogo class="size-5" /><h2 class="text-sm font-semibold">Facebook</h2></div>
-          <UBadge :color="connectionView === 'connected' ? 'success' : 'neutral'" variant="outline" size="sm">{{
-            connectionView === 'loading'
-              ? t('common.loading')
-              : connectionView === 'unavailable'
-                ? t('overview.connectionUnavailable')
-                : connectionView === 'connected'
-                  ? t('overview.connected')
-                  : t('tiktok.notConnected')
-          }}</UBadge>
-        </div>
-        <p class="text-sm text-muted leading-relaxed max-w-lg">
-          {{
-            connectionView === 'loading'
-              ? t('overview.connectionChecking')
-              : connectionView === 'unavailable'
-                ? t('overview.connectionCheckFailed')
-                : connectionView === 'connected'
-                  ? t('overview.connectedPage', { page: meta?.connection?.pageName || '' })
-                  : t('overview.connectDescription')
-          }}
-        </p>
-        <UButton
-          :to="`${base}/social-posts?channel=Facebook`"
-          variant="outline"
-          color="neutral"
-          size="sm"
-          class="mt-auto self-start"
-          trailing-icon="i-lucide-arrow-right"
-          >{{ connectionView === 'connected' ? t('nav.viewPosts') : t('overview.connectAction') }}</UButton
-        >
-      </UCard>
-      <UCard :ui="{ root: 'h-full', body: 'p-4 sm:p-6 flex h-full flex-col gap-3 sm:gap-4' }">
-        <div class="flex justify-between items-center gap-3">
-          <div class="flex items-center gap-2"><InstagramLogo class="size-5" /><h2 class="text-sm font-semibold">Instagram</h2></div>
-          <UBadge :color="instagramAccount ? 'success' : 'neutral'" variant="outline" size="sm">{{ instagramAccount ? t('overview.connected') : t('tiktok.notConnected') }}</UBadge>
-        </div>
-        <p class="text-sm text-muted leading-relaxed max-w-lg">
-          {{ instagramAccount ? `@${instagramAccount}` : t('overview.instagramDescription') }}
-        </p>
-        <UButton
-          :to="`${base}/social-posts?channel=Instagram`"
-          variant="outline"
-          color="neutral"
-          size="sm"
-          class="mt-auto self-start"
-          trailing-icon="i-lucide-arrow-right"
-          >{{ instagramAccount ? t('nav.viewPosts') : t('overview.connectAction') }}</UButton
-        >
-      </UCard>
-    </UPageGrid>
+    </div>
   </DashboardPage>
 </template>
