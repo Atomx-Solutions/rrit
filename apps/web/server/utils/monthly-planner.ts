@@ -1789,11 +1789,13 @@ async function advanceMonthlyPlan(db: Pool, plan: PlanRow, timed: PlannerTimed) 
       caption: string
       title: string
       headline: string | null
+      eyebrow: string | null
       layout: string | null
       asset_id: string | null
     }>(
       `SELECT payload->>'caption' AS caption,payload->>'title' AS title,
       payload#>>'{aiProvenance,creative,headline}' AS headline,
+      payload#>>'{aiProvenance,creative,eyebrow}' AS eyebrow,
       payload#>>'{aiProvenance,creative,layout}' AS layout,
       payload#>>'{aiProvenance,assetId}' AS asset_id
     FROM posts WHERE monthly_plan_id=$1 ORDER BY monthly_slot`,

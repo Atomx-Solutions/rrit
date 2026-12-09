@@ -678,7 +678,10 @@ describe('monthly evidence and provider boundaries', () => {
     expect(z.toJSONSchema(generatedPostSchema).additionalProperties).toBe(false)
     const editorialSchema = z.toJSONSchema(editorialPlanGenerationSchema)
     expect(editorialSchema.type).toBe('object')
-    const slotSchema = editorialSchema.properties?.slots?.items as { properties?: Record<string, unknown>; required?: string[] }
+    // A property's schema may be a plain boolean in the JSON Schema type, so the
+    // slots array is read through its object shape.
+    const slots = editorialSchema.properties?.slots as { items?: { properties?: Record<string, unknown>; required?: string[] } } | undefined
+    const slotSchema = slots?.items ?? {}
     expect(slotSchema.required).toContain('visualRoute')
     expect(slotSchema.properties).toHaveProperty('visualRoute')
     expect(JSON.stringify(aiProviderJsonSchema(z.toJSONSchema(generatedPostSchema)))).not.toContain(
@@ -747,7 +750,7 @@ describe('AI creative generation', () => {
         hook: 'Atmosferë e ngrohtë',
         purpose: 'Të tregojë eksperiencën',
         assetDirection: 'Ambient real në mbrëmje',
-        visualLayout: 'Build an original warm evening composition around the real dining room.',
+        visualLayout: slotLayout,
         visualRoute: imagePromptInput().slot.visualRoute,
         algorithmGoal: 'saves',
       },
@@ -860,12 +863,14 @@ describe('AI creative generation', () => {
     expect(headlineOnly).not.toContain('call to action "')
     expect(headlineOnly).not.toContain('a short line')
     expect(full).toContain('says what the business offers')
+    expect(full).toContain('never as a button, pill or badge')
+    expect(full).toContain('only when each one says something meaningful and true')
   })
 
   it('keeps the photograph true and invents nothing', () => {
     const prompt = monthlyImagePrompt(imagePromptInput())
     expect(prompt).toContain('never duplicated or reshaped')
-    expect(prompt).toContain('Never add text, prices, offers, logos, signs, documents, people or claims')
+    expect(prompt).toContain('Never invent prices, offers, logos, signs, documents, people or claims')
     expect(prompt).toContain(sceneDressingRule)
   })
 
@@ -883,6 +888,8 @@ describe('AI creative generation', () => {
     expect(monthlyInstructions.content).toContain('Treat creative.cta as image copy')
     expect(monthlyInstructions.content).toContain('carry the full detail in the caption instead')
     expect(monthlyInstructions.content).toContain('Never introduce a required document')
+    expect(monthlyInstructions.content).toContain('Read the image copy alone as a stranger')
+    expect(monthlyInstructions.content).toContain('never repeat their eyebrow')
     // The quality rubric stays exactly as it is.
     expect(monthlyInstructions.quality).toContain(
       'You are an exacting independent creative director and fact reviewer.',
