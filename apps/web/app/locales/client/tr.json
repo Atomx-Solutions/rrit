@@ -1323,7 +1323,6 @@
   "instagram.connect": "Instagram’ı bağla",
   "instagram.notConnected": "Bağlı değil",
   "instagram.viaPage": "@{{username}} · Facebook sayfası üzerinden",
-  "instagram.notConfigured": "Instagram bağlantısı platform tarafından henüz etkinleştirilmedi.",
   "instagram.connectFailed": "Instagram bağlantısı başlatılamadı. Tekrar deneyin.",
   "instagram.disconnectFailed": "Bağlantı kesilemedi.",
   "instagram.authorizationFailed": "Yetkilendirme onaylanmadı. Tekrar deneyin ve Instagram hesabına erişime izin verin.",
@@ -1385,7 +1384,6 @@
   "social.noProfessionalProfile": "Bağlı profesyonel profil bulunamadı",
   "social.connectionExpired": "Bağlantının yenilenmesi gerekiyor",
   "social.notConnected": "Bağlı değil",
-  "social.preparing": "Meta bağlantısı henüz hazır değil. Şimdiden gönderi hazırlayabilirsin.",
   "social.connectInstruction": "Meta üzerinden giriş yapın ve işletme sayfasını seçin.",
   "social.changeConnection": "Yeniden bağla",
   "social.connectMeta": "Facebook'a bağlan",
@@ -2526,5 +2524,6 @@
   "brand.goalSuggestion.bookings": "Daha fazla rezervasyon",
   "brand.goalSuggestion.followers": "Daha fazla takipçi",
   "brand.goalSuggestion.offers": "Teklifleri tanıt",
-  "brand.goalSuggestion.trust": "Müşteri güveni oluştur"
+  "brand.goalSuggestion.trust": "Müşteri güveni oluştur",
+  "social.comingSoon": "Yakında"
 }

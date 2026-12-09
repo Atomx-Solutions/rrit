@@ -1323,7 +1323,6 @@
   "instagram.connect": "Instagram verbinden",
   "instagram.notConnected": "Nicht verbunden",
   "instagram.viaPage": "@{{username}} · über die Facebook-Seite",
-  "instagram.notConfigured": "Die Instagram-Verbindung wurde von der Plattform noch nicht aktiviert.",
   "instagram.connectFailed": "Die Instagram-Verbindung konnte nicht gestartet werden. Versuche es erneut.",
   "instagram.disconnectFailed": "Die Verbindung konnte nicht getrennt werden.",
   "instagram.authorizationFailed": "Die Autorisierung wurde nicht bestätigt. Versuche es erneut und erlaube den Zugriff auf das Instagram-Konto.",
@@ -1385,7 +1384,6 @@
   "social.noProfessionalProfile": "Kein verbundenes professionelles Profil gefunden",
   "social.connectionExpired": "Die Verbindung muss erneuert werden",
   "social.notConnected": "Nicht verbunden",
-  "social.preparing": "Die Meta-Verbindung ist noch nicht bereit. Du kannst schon Beiträge vorbereiten.",
   "social.connectInstruction": "Melde dich über Meta an und wähle die Unternehmensseite.",
   "social.changeConnection": "Neu verbinden",
   "social.connectMeta": "Facebook verbinden",
@@ -2526,5 +2524,6 @@
   "brand.goalSuggestion.bookings": "Mehr Buchungen",
   "brand.goalSuggestion.followers": "Mehr Follower",
   "brand.goalSuggestion.offers": "Angebote bewerben",
-  "brand.goalSuggestion.trust": "Vertrauen aufbauen"
+  "brand.goalSuggestion.trust": "Vertrauen aufbauen",
+  "social.comingSoon": "Demnächst"
 }

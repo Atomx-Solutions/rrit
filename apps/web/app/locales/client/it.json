@@ -1323,7 +1323,6 @@
   "instagram.connect": "Collega Instagram",
   "instagram.notConnected": "Non collegato",
   "instagram.viaPage": "@{{username}} · tramite la pagina Facebook",
-  "instagram.notConfigured": "Il collegamento a Instagram non è ancora stato attivato dalla piattaforma.",
   "instagram.connectFailed": "Impossibile avviare il collegamento a Instagram. Riprova.",
   "instagram.disconnectFailed": "Impossibile disconnettere la connessione.",
   "instagram.authorizationFailed": "L’autorizzazione non è stata confermata. Riprova e consenti l’accesso all’account Instagram.",
@@ -1385,7 +1384,6 @@
   "social.noProfessionalProfile": "Nessun profilo professionale collegato trovato",
   "social.connectionExpired": "La connessione deve essere rinnovata",
   "social.notConnected": "Non connesso",
-  "social.preparing": "Il collegamento Meta non è ancora pronto. Puoi già preparare i post.",
   "social.connectInstruction": "Accedi tramite Meta e scegli la pagina aziendale.",
   "social.changeConnection": "Ricollega",
   "social.connectMeta": "Collega Facebook",
@@ -2526,5 +2524,6 @@
   "brand.goalSuggestion.bookings": "Più prenotazioni",
   "brand.goalSuggestion.followers": "Più follower",
   "brand.goalSuggestion.offers": "Promuovi le offerte",
-  "brand.goalSuggestion.trust": "Costruire fiducia"
+  "brand.goalSuggestion.trust": "Costruire fiducia",
+  "social.comingSoon": "In arrivo"
 }

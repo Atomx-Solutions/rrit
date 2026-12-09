@@ -1323,7 +1323,6 @@
   "instagram.connect": "Lidh Instagram",
   "instagram.notConnected": "Nuk është lidhur",
   "instagram.viaPage": "@{{username}} · përmes faqes së Facebook-ut",
-  "instagram.notConfigured": "Lidhja me Instagram ende nuk është aktivizuar nga platforma.",
   "instagram.connectFailed": "Lidhja me Instagram nuk filloi. Provo përsëri.",
   "instagram.disconnectFailed": "Lidhja nuk u shkëput.",
   "instagram.authorizationFailed": "Autorizimi nuk u konfirmua. Provo përsëri dhe lejo qasjen në llogarinë Instagram.",
@@ -1385,7 +1384,6 @@
   "social.noProfessionalProfile": "Nuk u gjet profil profesional i lidhur",
   "social.connectionExpired": "Lidhja duhet rinovuar",
   "social.notConnected": "Nuk është lidhur",
-  "social.preparing": "Lidhja me Meta nuk është ende gati. Mund të përgatitësh postime që tani.",
   "social.connectInstruction": "Hyr përmes Meta dhe zgjidh faqen e biznesit.",
   "social.changeConnection": "Rilidh",
   "social.connectMeta": "Lidh Facebook-un",
@@ -2526,5 +2524,6 @@
   "brand.goalSuggestion.bookings": "Më shumë rezervime",
   "brand.goalSuggestion.followers": "Më shumë ndjekës",
   "brand.goalSuggestion.offers": "Promovo ofertat",
-  "brand.goalSuggestion.trust": "Ndërto besim te klientët"
+  "brand.goalSuggestion.trust": "Ndërto besim te klientët",
+  "social.comingSoon": "Së shpejti"
 }

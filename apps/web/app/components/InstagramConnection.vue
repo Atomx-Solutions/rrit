@@ -72,7 +72,6 @@ onMounted(() => {
         t('social.connected')
       }}</UBadge>
     </div>
-    <p v-if="!status?.configured" class="text-sm text-muted sm:max-lg:order-last sm:max-lg:basis-full">{{ t('instagram.notConfigured') }}</p>
     <SocialAccountTakenAlert v-if="taken" class="sm:max-lg:order-last sm:max-lg:basis-full" />
     <p v-if="error" class="text-sm text-error sm:max-lg:order-last sm:max-lg:basis-full">{{ error }}</p>
     <div class="mt-auto flex gap-2 sm:max-lg:mt-0 sm:max-lg:shrink-0">

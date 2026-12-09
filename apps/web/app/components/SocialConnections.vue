@@ -157,9 +157,6 @@ onMounted(async () => {
           >
         </div>
         <SocialAccountTakenAlert v-if="taken" class="sm:max-lg:order-last sm:max-lg:basis-full" />
-        <p v-if="!status?.configured && !statusError" class="text-sm text-muted sm:max-lg:order-last sm:max-lg:basis-full">
-          {{ t('social.preparing') }}
-        </p>
         <div class="mt-auto flex flex-wrap gap-2 sm:max-lg:mt-0 sm:max-lg:shrink-0">
           <UButton
             type="button"
