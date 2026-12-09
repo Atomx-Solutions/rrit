@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { NavigationMenuItem } from '@nuxt/ui'
 import { navigation } from '~/data/navigation'
+import { monthlyPlannerPath } from '~/utils/creation-route'
+import { contentActivityDate } from '~/utils/content-activity'
 import { dashboardKey } from '~/utils/dashboard'
 import { emptyWorkspace } from '~~/shared/utils/empty-workspace'
 const { data, base, ready, context, conflict, reload, exportData } = useWorkspace()
@@ -237,46 +239,64 @@ const businessMenu = computed(() => [
   ],
 ])
 const profileMenu = computed(() => [
-  [
-    { label: data.value.preferences.name, type: 'label' as const },
-    { label: t('nav.myProfile'), icon: 'i-lucide-user-round', to: `${base.value}/settings` },
-    { label: t('nav.stepHelp'), icon: 'i-lucide-circle-help', onSelect: openHelp },
-    { label: t('nav.feedback'), icon: 'i-lucide-message-square-heart', onSelect: openFeedback },
-  ],
+  // Who is signed in, then what belongs to the account. Help and feedback
+  // already sit in the sidebar, so they are not repeated here.
+  [{ label: data.value.preferences.name, type: 'label' as const, slot: 'account' as const }],
+  [{ label: t('nav.myProfile'), icon: 'i-lucide-user-round', to: `${base.value}/settings` }],
   [
     {
       label: t('nav.signOut'),
       icon: 'i-lucide-log-out',
+      color: 'error' as const,
       onSelect: signOut,
     },
   ],
 ])
-const commands = computed(() => [
-  {
+const searchTerm = ref('')
+// Pages a business opens most; the rest appear once something is typed.
+const everydayPages = ['content', 'monthly-planner', 'calendar', 'brand']
+const recentPostCount = 5
+function go(to: string) {
+  searchOpen.value = false
+  void navigateTo(to)
+}
+const pageItem = (n: (typeof navigation)[number]) => ({
+  label: t(n.label),
+  icon: n.icon,
+  onSelect: () => go(`${base.value}/${n.path}`),
+})
+// A post is recognised by its picture, with where it stands and where it goes.
+const postItem = (p: (typeof data.value.posts)[number]) => ({
+  label: p.title,
+  ...(p.image ? { avatar: { src: p.image, alt: '', ui: { root: 'rounded-md' } } } : { icon: 'i-lucide-file-text' }),
+  suffix: `${['draft', 'review'].includes(p.status) ? t('overview.awaitingApproval') : t(`status.${p.status}`)} · ${p.channel}`,
+  onSelect: () => go(`${base.value}/content/${p.id}`),
+})
+const commands = computed(() => {
+  const typing = !!searchTerm.value.trim()
+  const actions = {
+    id: 'actions',
+    label: t('nav.quickActions'),
+    items: [
+      { label: t('nav.createWithAi'), icon: 'i-lucide-plus', onSelect: () => go(monthlyPlannerPath(base.value)) },
+      { label: t('nav.uploadPhotos'), icon: 'i-lucide-image-up', onSelect: () => go(`${base.value}/gallery`) },
+    ],
+  }
+  const pages = {
     id: 'pages',
     label: t('nav.whereToGo'),
-    items: navigation.map((n) => ({
-      label: t(n.label),
-      icon: n.icon,
-      onSelect: () => {
-        searchOpen.value = false
-        navigateTo(`${base.value}/${n.path}`)
-      },
-    })),
-  },
-  {
+    items: (typing ? navigation : navigation.filter((n) => everydayPages.includes(n.path))).map(pageItem),
+  }
+  const recent = [...data.value.posts].sort((x, y) =>
+    (contentActivityDate(y) || '').localeCompare(contentActivityDate(x) || ''),
+  )
+  const posts = {
     id: 'posts',
-    label: t('nav.yourPosts'),
-    items: data.value.posts.map((p) => ({
-      label: p.title,
-      icon: 'i-lucide-file-text',
-      onSelect: () => {
-        searchOpen.value = false
-        navigateTo(`${base.value}/content/${p.id}`)
-      },
-    })),
-  },
-])
+    label: typing ? t('nav.yourPosts') : t('nav.recentPosts'),
+    items: (typing ? recent : recent.slice(0, recentPostCount)).map(postItem),
+  }
+  return [actions, pages, posts].filter((group) => group.items.length)
+})
 // Close the phone menu the moment a link is tapped, not once the next page has
 // finished loading, so the tap gets an immediate response.
 const removeNavigationGuard = useRouter().beforeEach((to, from) => {
@@ -311,7 +331,7 @@ onBeforeUnmount(removeNavigationGuard)
           },
         }"
         :ui="{
-          root: '[--sidebar-width:12.5rem] [--sidebar-width-icon:3.25rem]',
+          root: '[--sidebar-width:14rem] [--sidebar-width-icon:3.25rem]',
           gap: 'duration-120',
           container: 'h-full duration-120',
           inner: 'bg-elevated/25 divide-transparent',
@@ -379,7 +399,9 @@ onBeforeUnmount(removeNavigationGuard)
             :aria-label="t('nav.searchWorkspace')"
             color="neutral"
             variant="outline"
-            class="shrink-0"
+            size="md"
+            class="shrink-0 font-normal text-muted"
+            :ui="{ label: 'font-normal' }"
           />
           <UNavigationMenu
             :key="state"
@@ -391,8 +413,8 @@ onBeforeUnmount(removeNavigationGuard)
             highlight
             :aria-label="t('nav.main')"
             :ui="{
-              link: 'min-h-8 pointer-coarse:min-h-10 px-2 rounded-md text-xs after:w-[3px]',
-              linkLeadingIcon: 'size-3.5',
+              link: 'min-h-9 pointer-coarse:min-h-10 px-2 rounded-md text-sm font-normal after:w-[3px]',
+              linkLeadingIcon: 'size-4',
               linkLabel: state === 'collapsed' ? 'block sr-only' : undefined,
             }"
           />
@@ -410,8 +432,8 @@ onBeforeUnmount(removeNavigationGuard)
             :aria-label="t('nav.settingsHelp')"
             class="mt-auto"
             :ui="{
-              link: 'min-h-8 pointer-coarse:min-h-10 px-2 rounded-md text-xs after:w-[3px]',
-              linkLeadingIcon: 'size-3.5',
+              link: 'min-h-9 pointer-coarse:min-h-10 px-2 rounded-md text-sm font-normal after:w-[3px]',
+              linkLeadingIcon: 'size-4',
               linkLabel: state === 'collapsed' ? 'block sr-only' : undefined,
             }"
           />
@@ -424,8 +446,17 @@ onBeforeUnmount(removeNavigationGuard)
             v-if="navContentReady"
             :items="profileMenu"
             :content="{ align: 'center', side: 'top', collisionPadding: 12 }"
-            :ui="{ content: 'w-(--reka-dropdown-menu-trigger-width) min-w-48' }"
+            :ui="{ content: 'w-60' }"
           >
+            <template #account>
+              <div class="flex min-w-0 items-center gap-2.5 py-1">
+                <UAvatar :alt="data.preferences.name" size="sm" />
+                <div class="min-w-0">
+                  <p class="truncate text-sm font-medium text-highlighted">{{ data.preferences.name }}</p>
+                  <p class="truncate text-xs font-normal text-muted">{{ data.preferences.email }}</p>
+                </div>
+              </div>
+            </template>
             <UButton
               color="neutral"
               variant="ghost"
@@ -435,7 +466,7 @@ onBeforeUnmount(removeNavigationGuard)
               :trailing-icon="state === 'collapsed' ? undefined : 'i-lucide-chevrons-up-down'"
               block
               class="data-[state=open]:bg-elevated overflow-hidden"
-              :ui="{ label: 'flex-1 text-left truncate', trailingIcon: 'text-dimmed ms-auto' }"
+              :ui="{ label: 'flex-1 text-left truncate text-sm font-medium', trailingIcon: 'text-dimmed ms-auto' }"
             />
           </UDropdownMenu>
           <UColorModeButton :aria-label="t('dashboard.changeAppearance')" color="neutral" variant="ghost" class="shrink-0" />
@@ -447,11 +478,17 @@ onBeforeUnmount(removeNavigationGuard)
     <UDashboardSearch
       v-if="searchMounted"
       v-model:open="searchOpen"
+      v-model:search-term="searchTerm"
       :groups="commands"
       :color-mode="false"
       :fuse="{ fuseOptions: { threshold: 0.25, ignoreLocation: true } }"
       :placeholder="t('nav.searchPages')"
-    />
+      :title="t('nav.search')"
+      :description="t('nav.searchWorkspace')"
+      :ui="{ modal: 'h-auto max-h-[80dvh] sm:h-auto sm:max-h-[28rem]' }"
+      :command-palette="{ ui: { input: '[&>input]:text-sm', empty: 'py-8 text-sm', itemLabel: 'text-sm' } }"
+    >
+    </UDashboardSearch>
     <USlideover
       v-if="notificationsMounted"
       v-model:open="notificationsOpen"

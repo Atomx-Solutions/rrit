@@ -46,7 +46,9 @@ const waiting = computed(() =>
     (post) => ['draft', 'review'].includes(post.status) && post.status !== 'failed' && post.video?.status !== 'failed',
   ),
 )
-const waitingPreview = computed(() => waiting.value.filter((post) => post.image).slice(0, 4))
+// Six overlapped pictures fill a phone-wide card and leave room for the count.
+const waitingPreviewCount = 6
+const waitingPreview = computed(() => waiting.value.filter((post) => post.image).slice(0, waitingPreviewCount))
 const upcoming = computed(() =>
   data.value.posts
     .filter((p) => p.status === 'scheduled')
@@ -269,23 +271,23 @@ const networks = computed(() => [
           </h2>
           <p class="relative mt-1.5 text-sm text-muted">{{ nextStep.text }}</p>
           <!-- The posts waiting are shown, so the business sees what it is about to review. -->
-          <div v-if="nextStep.kind === 'review'" class="relative mt-5 flex items-center">
-            <MediaImage
-              v-for="(post, index) in waitingPreview"
-              :key="post.id"
-              :src="post.image"
-              alt=""
-              width="56"
-              height="56"
-              class="size-14 rounded-lg object-cover ring-2 ring-(--ui-bg) shadow-sm"
-              :class="index ? '-ml-3' : ''"
-            />
-            <span
-              v-if="waiting.length > waitingPreview.length"
-              class="-ml-3 grid size-14 place-items-center rounded-lg bg-elevated text-sm font-semibold text-highlighted ring-2 ring-(--ui-bg)"
-              >+{{ waiting.length - waitingPreview.length }}</span
-            >
-          </div>
+          <div v-if="nextStep.kind === 'review'" class="relative mt-5 flex">
+              <MediaImage
+                v-for="(post, index) in waitingPreview"
+                :key="post.id"
+                :src="post.image"
+                alt=""
+                width="56"
+                height="56"
+                class="size-14 shrink-0 rounded-lg object-cover shadow-sm ring-2 ring-(--ui-bg)"
+                :class="index ? '-ml-3' : ''"
+              />
+              <span
+                v-if="waiting.length > waitingPreview.length"
+                class="-ml-3 grid size-14 shrink-0 place-items-center rounded-lg bg-elevated text-sm font-semibold text-highlighted ring-2 ring-(--ui-bg)"
+                >+{{ waiting.length - waitingPreview.length }}</span
+              >
+            </div>
           <UButton :to="nextStep.to" size="lg" block class="relative mt-5 sm:w-auto sm:inline-flex" trailing-icon="i-lucide-arrow-right">{{
             nextStep.action
           }}</UButton>
