@@ -97,7 +97,21 @@ onMounted(async () => {
     return
   }
   if (props.mode !== 'callback') return
-
+  // An email link waits for a click: mail scanners open links on their own
+  // and would spend the one-time token before the person gets there.
+  if (route.query.token_hash) {
+    needsEmailConfirm.value = true
+    return
+  }
+  await finishCallback()
+})
+const needsEmailConfirm = ref(false)
+async function confirmEmail() {
+  if (busy.value) return
+  needsEmailConfirm.value = false
+  await finishCallback()
+}
+async function finishCallback() {
   busy.value = true
   try {
     const result = await authClient.handleCallback()
@@ -113,7 +127,7 @@ onMounted(async () => {
   } finally {
     busy.value = false
   }
-})
+}
 const needsConsent = ref(false)
 const consentGiven = ref(false)
 async function acceptConsent() {
@@ -491,6 +505,11 @@ async function continueWithGoogle() {
       {{ t('auth.continueWithGoogle') }}
     </UButton>
   </UForm>
+  <div v-if="mode === 'callback' && needsEmailConfirm && !error" class="flex flex-col gap-4">
+    <h2 class="text-lg font-semibold">{{ t('auth.confirmEmailTitle') }}</h2>
+    <p class="text-sm text-muted">{{ t('auth.confirmEmailDescription') }}</p>
+    <UButton block :loading="busy" :label="t('auth.confirmEmailAction')" @click="confirmEmail" />
+  </div>
   <div v-if="mode === 'callback' && needsConsent && !error" class="flex flex-col gap-4">
     <h2 class="text-lg font-semibold">{{ t('auth.consentTitle') }}</h2>
     <p class="text-sm text-muted">{{ t('auth.consentDescription') }}</p>
