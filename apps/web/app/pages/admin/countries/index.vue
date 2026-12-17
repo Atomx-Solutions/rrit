@@ -53,29 +53,30 @@ const { data: platform } = await useAdminSettings()
 const { data: plans } = await useFetch<{ credit_pricing: { credit_price_cents: number } }>('/api/admin/plans', {
   lazy: true, key: 'admin-billing-settings',
 })
-const platformCurrency = computed<Currency>(() => platform.value?.package_currency ?? 'CHF')
+
+// Standard: the usual amounts in the country's currency. Discount: a share off
+// them. Fixed: amounts entered by hand.
+const PRICE_MODES = ['standard', 'fixed', 'discount'] as const
+type PriceMode = (typeof PRICE_MODES)[number]
+const MODE_ICONS: Record<PriceMode, string> = { standard: 'i-lucide-equal', discount: 'i-lucide-percent', fixed: 'i-lucide-pencil-line' }
+const MODE_KEYS: Record<PriceMode, string> = { standard: 'Standard', discount: 'Discount', fixed: 'Fixed' }
 
 // The form edits amounts in the currency's main unit; the API stores cents.
 const editing = ref<CountryPrice | null>(null)
 const formOpen = ref(false)
 const form = reactive({
   country_code: '', language: 'sq' as Language, currency: 'EUR' as Currency, timezone: 'Europe/Tirane',
-  mode: 'discount' as 'fixed' | 'discount', discount: 50,
+  mode: 'standard' as PriceMode, discount: 50,
   post: 0, video: 0, credit: 0, active: true,
 })
-const { data: exchange } = await useFetch<{ rate: number }>('/api/currency/rate', {
-  lazy: true,
-  key: 'admin-country-prices-rate',
-  query: computed(() => ({ from: platformCurrency.value, to: form.currency })),
-})
-// The standard rates in the form's currency, in cents (unrounded).
+// The standard rates, taken as the same amounts in the country's currency:
+// the standard 99 is 99 € too. Never converted at an exchange rate.
 const standard = computed(() => {
-  const rate = platformCurrency.value === form.currency ? 1 : exchange.value?.rate
-  if (!platform.value || !plans.value || !rate) return null
+  if (!platform.value || !plans.value) return null
   return {
-    post: platform.value.custom_package_post_price_cents * rate,
-    video: platform.value.custom_package_video_price_cents * rate,
-    credit: plans.value.credit_pricing.credit_price_cents * rate,
+    post: platform.value.custom_package_post_price_cents,
+    video: platform.value.custom_package_video_price_cents,
+    credit: plans.value.credit_pricing.credit_price_cents,
   }
 })
 const standardPackageCents = computed(() => standard.value
@@ -84,11 +85,24 @@ const standardPackageCents = computed(() => standard.value
 // A discount fills the prices in from the standard ones. They are saved as
 // amounts, so a later change to the standard prices never moves them.
 watch([() => form.mode, () => form.discount, standard], applyDiscount)
+// Fixed prices start from the standard ones, to be edited from there.
+watch(() => form.mode, (mode) => {
+  if (mode !== 'fixed' || !standard.value) return
+  form.post = standard.value.post / 100
+  form.video = standard.value.video / 100
+  form.credit = standard.value.credit / 100
+})
 function applyDiscount() {
-  if (form.mode !== 'discount' || !standard.value) return
-  const share = 1 - Math.min(99, Math.max(1, form.discount || 0)) / 100
-  form.post = Math.max(1, Math.round(standard.value.post * share)) / 100
-  form.video = Math.max(1, Math.round(standard.value.video * share)) / 100
+  if (form.mode === 'fixed' || !standard.value) return
+  // Standard keeps the amounts as they are; only the currency is the country's.
+  const share = form.mode === 'standard' ? 1 : 1 - Math.min(99, Math.max(1, form.discount || 0)) / 100
+  // Rounding each rate up adds cents across a package (49.58 for half of
+  // 99), so the video rate takes what the package total leaves after posts.
+  const { posts, videos } = DEFAULT_PACKAGE_REQUEST
+  const target = Math.round(packageCents({ post_price_cents: standard.value.post, video_price_cents: standard.value.video }) * share)
+  const post = Math.max(1, Math.round(standard.value.post * share))
+  form.post = post / 100
+  form.video = Math.max(1, videos > 0 ? Math.round((target - posts * post) / videos) : Math.round(standard.value.video * share)) / 100
   form.credit = Math.max(1, Math.round(standard.value.credit * share)) / 100
 }
 
@@ -112,16 +126,20 @@ const discountRows = computed(() => standard.value
     ]
   : [])
 
+const isStandard = (row: CountryPrice) => !!standard.value
+  && row.post_price_cents === standard.value.post && row.video_price_cents === standard.value.video
+  && row.credit_price_cents === standard.value.credit
 function openForm(row: CountryPrice | null) {
   editing.value = row
   Object.assign(form, row
     ? {
         country_code: row.country_code, language: row.language, currency: row.currency, timezone: row.timezone ?? 'Europe/Tirane',
-        mode: row.discount_percent ? 'discount' : 'fixed', discount: row.discount_percent ?? 50,
+        // A row at the standard amounts was saved with no discount.
+        mode: row.discount_percent ? 'discount' : isStandard(row) ? 'standard' : 'fixed', discount: row.discount_percent ?? 50,
         post: row.post_price_cents / 100, video: row.video_price_cents / 100, credit: row.credit_price_cents / 100,
         active: row.active,
       }
-    : { country_code: '', language: 'sq', currency: 'EUR', timezone: 'Europe/Tirane', mode: 'discount', discount: 50, post: 0, video: 0, credit: 0, active: true })
+    : { country_code: '', language: 'sq', currency: 'EUR', timezone: 'Europe/Tirane', mode: 'standard', discount: 50, post: 0, video: 0, credit: 0, active: true })
   // A new row opens on a discount; its prices come from the standard ones at
   // once, as the watcher only runs when something changes. A saved row keeps
   // the amounts it was saved with.
@@ -150,6 +168,7 @@ async function submit() {
     country_code: form.country_code, language: form.language, currency: form.currency, timezone: form.timezone,
     post_price_cents: cents(form.post), video_price_cents: cents(form.video),
     credit_price_cents: Math.max(1, cents(form.credit)),
+    // No discount is stored as none: the amounts are the standard ones.
     discount_percent: form.mode === 'discount' ? form.discount : null,
     active: form.active,
   })
@@ -243,18 +262,12 @@ async function remove() {
       v-model:open="formOpen"
       :dismissible="!busy"
       :title="editing ? t('admin.countries.editTitle', { country: countryName(editing.country_code, locale) }) : t('admin.countries.add')"
-      :description="t('admin.countries.formDescription')"
       :ui="{ content: 'sm:max-w-3xl', body: 'p-0 sm:p-0' }"
     >
       <template #body>
-        <UForm id="country-price-form" :state="form" class="grid md:grid-cols-[minmax(0,1fr)_17rem]" @submit="submit" @error="onFormError">
+        <UForm id="country-price-form" :state="form" class="grid md:grid-cols-[minmax(0,1fr)_16rem]" @submit="submit" @error="onFormError">
           <div class="space-y-6 p-5 sm:p-6">
-            <!-- 1. Where -->
-            <section class="space-y-3">
-              <h3 class="flex items-center gap-2 text-sm font-semibold text-highlighted">
-                <span class="flex size-5 items-center justify-center rounded-full bg-primary/10 text-xs text-primary">1</span>
-                {{ t('admin.countries.stepWhere') }}
-              </h3>
+            <section class="space-y-4">
               <UFormField name="country_code" :label="t('admin.countries.country')" required>
                 <USelectMenu
                   v-model="form.country_code"
@@ -267,14 +280,14 @@ async function remove() {
                   class="w-full"
                 />
               </UFormField>
-              <div class="grid gap-4 sm:grid-cols-3">
-                <UFormField name="language" :label="t('admin.countries.language')" :help="t('admin.countries.languageHelp')">
+              <div class="grid gap-3 sm:grid-cols-3">
+                <UFormField name="language" :label="t('admin.countries.language')">
                   <USelect v-model="form.language" :items="languageItems" class="w-full" />
                 </UFormField>
                 <UFormField name="currency" :label="t('admin.countries.currency')">
                   <USelect v-model="form.currency" :items="currencyItems" class="w-full" />
                 </UFormField>
-                <UFormField name="timezone" :label="t('admin.countries.timezone')" :help="t('admin.countries.timezoneHelp')">
+                <UFormField name="timezone" :label="t('admin.countries.timezone')">
                   <USelect v-model="form.timezone" :items="timezoneItems" class="w-full" />
                 </UFormField>
               </div>
@@ -282,115 +295,81 @@ async function remove() {
 
             <USeparator />
 
-            <!-- 2. Price -->
             <section class="space-y-4">
-              <h3 class="flex items-center gap-2 text-sm font-semibold text-highlighted">
-                <span class="flex size-5 items-center justify-center rounded-full bg-primary/10 text-xs text-primary">2</span>
-                {{ t('admin.countries.stepPrice') }}
-              </h3>
-              <div class="grid grid-cols-2 gap-2">
+              <p class="text-sm font-medium text-highlighted">{{ t('admin.countries.stepPrice') }}</p>
+              <div class="grid grid-cols-3 gap-1 rounded-lg bg-elevated p-1" role="radiogroup">
                 <UButton
-                  v-for="option in (['discount', 'fixed'] as const)"
+                  v-for="option in PRICE_MODES"
                   :key="option"
-                  color="neutral"
-                  :variant="form.mode === option ? 'soft' : 'outline'"
-                  :aria-pressed="form.mode === option"
-                  class="items-start gap-3 p-3 text-left"
-                  :class="form.mode === option ? 'ring-2 ring-primary' : ''"
+                  role="radio"
+                  :aria-checked="form.mode === option"
+                  :color="form.mode === option ? 'primary' : 'neutral'"
+                  :variant="form.mode === option ? 'solid' : 'ghost'"
+                  :icon="MODE_ICONS[option]"
+                  :label="t(`admin.countries.mode${MODE_KEYS[option]}`)"
+                  class="justify-center"
                   @click="form.mode = option"
-                >
-                  <UIcon :name="option === 'discount' ? 'i-lucide-percent' : 'i-lucide-pencil-line'" class="mt-0.5 size-5 shrink-0" :class="form.mode === option ? 'text-primary' : 'text-muted'" />
-                  <span class="min-w-0">
-                    <span class="block text-sm font-medium text-highlighted">{{ t(option === 'discount' ? 'admin.countries.modeDiscount' : 'admin.countries.modeFixed') }}</span>
-                    <span class="block text-xs font-normal text-muted">{{ t(option === 'discount' ? 'admin.countries.modeDiscountHint' : 'admin.countries.modeFixedHint') }}</span>
-                  </span>
-                </UButton>
-              </div>
-
-              <div v-if="form.mode === 'discount'" class="space-y-3">
-                <UFormField name="discount" :label="t('admin.countries.discount')" required>
-                  <div class="flex flex-wrap items-center gap-2">
-                    <UInputNumber v-model="form.discount" :min="1" :max="99" :step="1" :format-options="{ style: 'unit', unit: 'percent' }" class="w-40" />
-                    <UButton
-                      v-for="preset in discountPresets"
-                      :key="preset"
-                      size="sm"
-                      :color="form.discount === preset ? 'primary' : 'neutral'"
-                      :variant="form.discount === preset ? 'soft' : 'outline'"
-                      :label="`${preset}%`"
-                      @click="form.discount = preset"
-                    />
-                  </div>
-                </UFormField>
-                <UAlert
-                  v-if="!standard"
-                  color="warning"
-                  variant="subtle"
-                  icon="i-lucide-loader"
-                  :title="t('admin.countries.standardLoading')"
                 />
-                <div v-else class="grid gap-2 rounded-lg bg-elevated/50 p-3 text-sm sm:grid-cols-3">
-                  <div v-for="item in discountRows" :key="item.label">
-                    <p class="text-xs text-muted">{{ item.label }}</p>
-                    <p class="tabular-nums">
-                      <span class="text-dimmed line-through">{{ money(Math.round(item.from), form.currency) }}</span>
-                      <span class="ml-1.5 font-medium text-highlighted">{{ money(item.to, form.currency) }}</span>
-                    </p>
-                  </div>
-                </div>
               </div>
 
-              <div v-else class="grid gap-4 sm:grid-cols-3">
+              <div v-if="form.mode === 'discount'" class="flex flex-wrap items-center gap-2">
+                <UInputNumber v-model="form.discount" :min="1" :max="99" :step="1" :format-options="{ style: 'unit', unit: 'percent' }" class="w-36" />
+                <UButton
+                  v-for="preset in discountPresets"
+                  :key="preset"
+                  size="sm"
+                  :color="form.discount === preset ? 'primary' : 'neutral'"
+                  :variant="form.discount === preset ? 'soft' : 'outline'"
+                  :label="`${preset}%`"
+                  @click="form.discount = preset"
+                />
+              </div>
+
+              <div v-if="form.mode === 'fixed'" class="grid gap-3 sm:grid-cols-3">
                 <UFormField name="post" :label="t('admin.countries.postPrice')" required>
                   <UInputNumber v-model="form.post" :min="0.01" :step="0.01" :format-options="{ style: 'currency', currency: form.currency }" class="w-full" />
                 </UFormField>
                 <UFormField name="video" :label="t('admin.countries.videoPrice')" required>
                   <UInputNumber v-model="form.video" :min="0.01" :step="0.01" :format-options="{ style: 'currency', currency: form.currency }" class="w-full" />
                 </UFormField>
-                <UFormField name="credit" :label="t('admin.countries.creditPrice')" :help="t('admin.countries.creditPriceHelp')" required>
+                <UFormField name="credit" :label="t('admin.countries.creditPrice')" required>
                   <UInputNumber v-model="form.credit" :min="0.01" :step="0.01" :format-options="{ style: 'currency', currency: form.currency }" class="w-full" />
                 </UFormField>
               </div>
+              <template v-else>
+                <UAlert v-if="!standard" color="neutral" variant="subtle" icon="i-lucide-loader" :title="t('admin.countries.standardLoading')" />
+                <dl v-else class="grid grid-cols-3 divide-x divide-default rounded-lg border border-default text-center">
+                  <div v-for="item in discountRows" :key="item.label" class="px-2 py-2.5">
+                    <dt class="text-xs text-muted">{{ item.label }}</dt>
+                    <dd class="mt-0.5 text-sm font-medium tabular-nums text-highlighted">{{ money(item.to, form.currency) }}</dd>
+                  </div>
+                </dl>
+              </template>
             </section>
           </div>
 
-          <!-- What a business there will see -->
-          <aside class="flex flex-col gap-4 border-t border-default bg-elevated/40 p-5 sm:p-6 md:border-l md:border-t-0">
-            <p class="text-xs font-semibold uppercase tracking-wide text-muted">{{ t('admin.countries.preview') }}</p>
-            <div class="rounded-xl border border-default bg-default p-4 shadow-xs">
-              <p class="text-sm text-muted">{{ form.country_code ? countryName(form.country_code, locale) : t('admin.countries.chooseCountry') }}</p>
-              <p class="mt-1 text-xs text-muted">{{ t('admin.countries.packageLabel', DEFAULT_PACKAGE_REQUEST) }}</p>
-              <p class="mt-2 text-3xl font-semibold tabular-nums text-highlighted">{{ money(formPackageCents, form.currency) }}</p>
-              <p v-if="standardPackageCents" class="mt-1 text-xs text-muted">
-                {{ t('admin.countries.insteadOf', { price: money(standardPackageCents, form.currency) }) }}
-              </p>
-              <UBadge
-                v-if="savingPercent > 0"
-                class="mt-3"
-                color="success"
-                variant="subtle"
-                icon="i-lucide-badge-percent"
-                :label="t('admin.countries.saving', { percent: savingPercent })"
-              />
-            </div>
-            <div class="mt-auto flex items-start justify-between gap-3 rounded-lg border border-default bg-default p-3">
-              <div>
-                <p class="text-sm font-medium text-highlighted">{{ t('admin.countries.active') }}</p>
-                <p class="text-xs text-muted">{{ t('admin.countries.activeHelp') }}</p>
-              </div>
-              <USwitch v-model="form.active" :aria-label="t('admin.countries.active')" />
+          <aside class="flex flex-col justify-center gap-1 border-t border-default bg-elevated/40 p-6 text-center md:border-l md:border-t-0">
+            <p class="text-xs text-muted">{{ t('admin.countries.packageLabel', DEFAULT_PACKAGE_REQUEST) }}</p>
+            <p class="text-4xl font-semibold tabular-nums text-highlighted">{{ money(formPackageCents, form.currency) }}</p>
+            <p v-if="savingPercent > 0 && standardPackageCents" class="text-sm text-dimmed line-through tabular-nums">
+              {{ money(standardPackageCents, form.currency) }}
+            </p>
+            <div v-if="savingPercent > 0" class="mt-2">
+              <UBadge color="success" variant="subtle" :label="`−${savingPercent}%`" />
             </div>
           </aside>
         </UForm>
       </template>
       <template #footer>
-        <div class="flex w-full justify-end gap-2">
-          <UButton color="neutral" variant="ghost" :disabled="busy" :label="t('admin.countries.cancel')" @click="formOpen = false" />
-          <UButton type="submit" form="country-price-form" icon="i-lucide-check" :loading="busy" :disabled="formInvalid" :label="t('admin.countries.save')" />
+        <div class="flex w-full items-center justify-between gap-2">
+          <USwitch v-model="form.active" :label="t('admin.countries.active')" />
+          <div class="flex gap-2">
+            <UButton color="neutral" variant="ghost" :disabled="busy" :label="t('admin.countries.cancel')" @click="formOpen = false" />
+            <UButton type="submit" form="country-price-form" icon="i-lucide-check" :loading="busy" :disabled="formInvalid" :label="t('admin.countries.save')" />
+          </div>
         </div>
       </template>
     </UModal>
-
     <UModal
       :open="!!removing"
       :dismissible="!busy"

@@ -21,15 +21,16 @@ export default defineEventHandler(async (event) => {
       `SELECT state->'preferences'->>'currency' AS currency FROM businesses WHERE id=$1`,
       [business.id],
     )
-    // A business in a country with prices of its own buys at those rates. Like
-    // every amount here they are shown in the currency chosen in Settings,
-    // converted from the country's currency they are stored in.
+    // A business in a country with prices of its own buys at those rates, in
+    // that country's currency, shown as they are and never converted.
     const rates = (await client.query<{
       post_price_cents: number; video_price_cents: number; credit_price_cents: number
       currency: string; country_code: string | null
     }>('SELECT * FROM public.organization_package_rates($1)', [business.id])).rows[0]
     const countryPriced = !!rates?.country_code
-    const currency = preferences.rows[0]?.currency === 'EUR' ? 'EUR' : 'CHF'
+    const currency = countryPriced
+      ? (rates!.currency === 'EUR' ? 'EUR' : 'CHF')
+      : preferences.rows[0]?.currency === 'EUR' ? 'EUR' : 'CHF'
     // A custom package is a negotiated agreement that replaces plan purchase
     // while it runs. Row level security scopes this read to the caller's own
     // organization, so the query does not filter by id itself.
@@ -92,7 +93,7 @@ export default defineEventHandler(async (event) => {
       postPriceCents: rates?.post_price_cents ?? 0,
       videoPriceCents: rates?.video_price_cents ?? 0,
       // Country amounts are stored in the country's currency already.
-      platformCurrency: countryPriced ? (rates!.currency === 'EUR' ? 'EUR' : 'CHF') : platformCurrency,
+      platformCurrency: countryPriced ? currency : platformCurrency,
       currency,
     }
   })

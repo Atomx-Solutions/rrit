@@ -42,7 +42,7 @@ const languageLabel = computed(() => t(activeLanguage.value.key))
 const languageFlag = computed(() => activeLanguage.value.flag)
 const language = computed({
   get: () => locale.value,
-  set: (value: string) => setLocale(value),
+  set: (value: string) => setLocale(value, { chosen: true }),
 })
 const sections = [
   { id: 'why-framic', key: 'public.whyFramic' },

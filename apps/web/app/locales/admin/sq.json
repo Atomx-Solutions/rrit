@@ -975,5 +975,7 @@
   "admin.countries.insteadOf": "në vend të {{price}}",
   "admin.countries.saving": "{{percent}}% më lirë",
   "admin.countries.timezone": "Zona kohore",
-  "admin.countries.timezoneHelp": "Bizneset e reja nga ky shtet nisin në këtë zonë."
+  "admin.countries.timezoneHelp": "Bizneset e reja nga ky shtet nisin në këtë zonë.",
+  "admin.countries.modeStandard": "Pa zbritje",
+  "admin.countries.modeStandardHint": "Çmimet standarde, vetëm në valutën e shtetit"
 }
