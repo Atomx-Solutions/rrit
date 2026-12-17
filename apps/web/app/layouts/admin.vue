@@ -139,6 +139,7 @@ const sections = computed<{ label?: string; icon?: string; open?: boolean; links
       { to: '/admin/subscriptions', label: t('admin.nav.subscriptions'), icon: 'i-lucide-repeat' },
       { to: '/admin/billing', label: t('admin.nav.billing'), icon: 'i-lucide-receipt-text' },
       { to: '/admin/plans', label: t('admin.nav.billingSettings'), icon: 'i-lucide-coins' },
+      { to: '/admin/countries', label: t('admin.nav.countries'), icon: 'i-lucide-globe' },
     ],
   },
   {

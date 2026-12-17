@@ -186,8 +186,12 @@ const creditPrice = computed(() => billing.value?.creditPrice || 0)
 // Credits are bought for the package that is running, so the offer only makes
 // sense to someone who has one.
 const canBuyCredits = computed(() => !!customPackage.value)
-const videoPrice = computed(() => ((platformPricing.value?.videoPriceCents ?? 200) / 100) * (billing.value?.exchangeRate || 1))
-const postPrice = computed(() => ((platformPricing.value?.postPriceCents ?? 0) / 100) * (billing.value?.exchangeRate || 1))
+// The business's own rates (its country's, where Admin set some), already in
+// the currency shown; the public rates only until billing has loaded.
+const videoPrice = computed(() => billing.value?.videoPrice
+  ?? ((platformPricing.value?.videoPriceCents ?? 0) / 100) * (billing.value?.exchangeRate || 1))
+const postPrice = computed(() => billing.value?.postPrice
+  ?? ((platformPricing.value?.postPriceCents ?? 0) / 100) * (billing.value?.exchangeRate || 1))
 // Posts, videos and credits are bought on top of the running package and
 // paid straight away; the server prices them, the page only says how many.
 const buyingAddOn = ref(false)
@@ -626,6 +630,8 @@ async function declineProposal() {
                 signed-in
                 :currency="(billing?.currency === 'EUR' ? 'EUR' : 'CHF')"
                 :exchange-rate="billing?.exchangeRate || 1"
+                :post-price="billing?.postPrice"
+                :video-price="billing?.videoPrice"
                 :buying="buyingAddOn"
                 @buy="buyPackage"
               />

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
 import { formatMoney } from '~~/shared/utils/format'
+import { countryName, countryOptions, isCountryCode } from '~~/shared/utils/countries'
 
 export type AdminOrganizationRow = {
   id: string
@@ -41,6 +42,8 @@ type Details = {
   brands: Brand[]
   subscription: { current_period_start: string; current_period_end: string } | null
   closure: { closed_at: string; close_reason: string | null; purge_after: string | null } | null
+  country_code: string | null
+  billing_country_mismatch: { registered: string; billing: string; noted_at: string } | null
 }
 // Members, brands and the period start come from the details endpoint,
 // loaded when an organization is opened and again after an action.
@@ -52,6 +55,26 @@ const { data: details, status: detailsStatus, execute: loadDetails } = useFetch<
 watch(detailsId, (id) => {
   if (id) void loadDetails()
 }, { immediate: true })
+// The country the business buys in. The business picks it once in onboarding;
+// from then on only the superadmin changes it here.
+const { locale } = useI18n()
+const countryItems = computed(() => countryOptions(locale.value))
+const country = ref<string | undefined>()
+watch(() => details.value?.country_code, (value) => { country.value = value ?? undefined }, { immediate: true })
+const savingCountry = ref(false)
+async function saveCountry() {
+  if (!props.organization || savingCountry.value || !isCountryCode(country.value)) return
+  savingCountry.value = true
+  try {
+    await $fetch(`/api/admin/organizations/${props.organization.id}/country`, { method: 'PUT', body: { country_code: country.value } })
+    toast.add({ title: t('admin.details.countrySaved'), color: 'success' })
+    await loadDetails()
+  } catch {
+    toast.add({ title: t('admin.details.countrySaveFailed'), color: 'error' })
+  } finally {
+    savingCountry.value = false
+  }
+}
 const memberStatusColors: Record<string, 'success' | 'warning' | 'neutral'> = { active: 'success', suspended: 'warning' }
 const brandStatusColors: Record<string, 'success' | 'neutral'> = { active: 'success', archived: 'neutral' }
 function formatDateTime(value: string) {
@@ -238,6 +261,52 @@ async function copyId() {
             separator: 'h-0',
           }"
         />
+      </UCard>
+      <UCard
+        v-if="organization && currentStep === 'overview'"
+        variant="outline"
+        :ui="{ header: 'px-4 py-2.5 sm:px-4', body: 'px-4 py-3 sm:px-4' }"
+      >
+        <template #header>
+          <UButton
+            icon="i-lucide-globe"
+            :label="t('admin.details.country')"
+            color="neutral"
+            variant="link"
+            class="p-0 font-semibold pointer-events-none"
+            tabindex="-1"
+          />
+        </template>
+        <UAlert
+          v-if="details?.billing_country_mismatch"
+          class="mb-3"
+          color="warning"
+          variant="subtle"
+          icon="i-lucide-triangle-alert"
+          :title="t('admin.details.countryMismatchTitle')"
+          :description="t('admin.details.countryMismatch', {
+            registered: countryName(details.billing_country_mismatch.registered, locale),
+            billing: countryName(details.billing_country_mismatch.billing, locale),
+          })"
+        />
+        <p class="mb-3 text-xs text-muted">{{ t('admin.details.countryHelp') }}</p>
+        <div class="flex flex-wrap items-center gap-2">
+          <USelectMenu
+            v-model="country"
+            :items="countryItems"
+            value-key="value"
+            :loading="detailsStatus === 'pending'"
+            :search-input="{ placeholder: t('admin.countries.searchCountry') }"
+            :placeholder="t('admin.details.countryNone')"
+            class="min-w-56 flex-1"
+          />
+          <UButton
+            :loading="savingCountry"
+            :disabled="!country || (country === details?.country_code && !details?.billing_country_mismatch)"
+            :label="t('admin.countries.save')"
+            @click="saveCountry"
+          />
+        </div>
       </UCard>
       <AdminOrganizationClosure
         v-if="organization && currentStep === 'overview'"

@@ -2529,5 +2529,8 @@
   "brand.goalSuggestion.offers": "Teklifleri tanıt",
   "brand.goalSuggestion.trust": "Müşteri güveni oluştur",
   "social.comingSoon": "Yakında",
-  "monthly.fixStep": "Tamamla"
+  "monthly.fixStep": "Tamamla",
+  "onboarding.country": "Ülke",
+  "onboarding.countrySearch": "Ülke ara…",
+  "onboarding.countryPlaceholder": "Ülke seç"
 }
