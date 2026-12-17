@@ -975,5 +975,7 @@
   "admin.countries.insteadOf": "instead of {{price}}",
   "admin.countries.saving": "{{percent}}% cheaper",
   "admin.countries.timezone": "Time zone",
-  "admin.countries.timezoneHelp": "New businesses from this country start in this zone."
+  "admin.countries.timezoneHelp": "New businesses from this country start in this zone.",
+  "admin.countries.modeStandard": "No discount",
+  "admin.countries.modeStandardHint": "Standard prices, in the country currency"
 }
