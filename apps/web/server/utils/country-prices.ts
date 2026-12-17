@@ -64,7 +64,9 @@ export async function setOrganizationCountry(
 
 // The active country rows, read for visitors (language, prices shown on the
 // public site). A short cache keeps the database out of every page load.
-const COUNTRY_CACHE_MS = 5 * 60 * 1000
+// One minute: a change in Admin reaches every server quickly, since only the
+// server that saved it drops its copy at once.
+const COUNTRY_CACHE_MS = 60 * 1000
 let languageCache: { at: number; byCountry: Map<string, CountryPrice> } | null = null
 
 async function activeCountry(countryCode: string): Promise<CountryPrice | null> {
