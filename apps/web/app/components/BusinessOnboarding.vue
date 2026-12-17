@@ -266,6 +266,12 @@ async function next() {
 async function finishLater() {
   if (busy.value || syncing.value || !context.value) return
   error.value = ''
+  // "Later" skips the step on screen, one at a time: photos and networks are
+  // still offered before the dashboard, since the first posts need them.
+  if (step.value < steps.value.length - 1) {
+    step.value++
+    return
+  }
   busy.value = true
   try {
     if (await commit((draft) => { draft.onboardingSkipped = true }))
