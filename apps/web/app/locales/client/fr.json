@@ -2529,5 +2529,8 @@
   "brand.goalSuggestion.offers": "Promouvoir les offres",
   "brand.goalSuggestion.trust": "Gagner la confiance",
   "social.comingSoon": "Bientôt",
-  "monthly.fixStep": "Compléter"
+  "monthly.fixStep": "Compléter",
+  "onboarding.country": "Pays",
+  "onboarding.countrySearch": "Rechercher un pays…",
+  "onboarding.countryPlaceholder": "Choisir le pays"
 }

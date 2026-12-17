@@ -4,7 +4,7 @@ import { convertCurrency, getExchangeRate } from '../../utils/exchange-rates'
 
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event)
-  const { customPackage, packageProposal, creditPriceCents, platformCurrency, currency } = await withBusinessTransaction(user.id, async (client, business) => {
+  const { customPackage, packageProposal, creditPriceCents, postPriceCents, videoPriceCents, platformCurrency, currency } = await withBusinessTransaction(user.id, async (client, business) => {
     // Package and credit rates are platform settings. They are already stored
     // in the central admin currency, so converting them a second time here
     // turns CHF 99 into an incorrect CHF 92.20.
@@ -21,7 +21,16 @@ export default defineEventHandler(async (event) => {
       `SELECT state->'preferences'->>'currency' AS currency FROM businesses WHERE id=$1`,
       [business.id],
     )
-    const currency = preferences.rows[0]?.currency === 'EUR' ? 'EUR' : 'CHF'
+    // A business in a country with prices of its own buys at those rates and
+    // in that currency, so its amounts are shown as they are, unconverted.
+    const rates = (await client.query<{
+      post_price_cents: number; video_price_cents: number; credit_price_cents: number
+      currency: string; country_code: string | null
+    }>('SELECT * FROM public.organization_package_rates($1)', [business.id])).rows[0]
+    const countryPriced = !!rates?.country_code
+    const currency = countryPriced
+      ? (rates!.currency === 'EUR' ? 'EUR' : 'CHF')
+      : preferences.rows[0]?.currency === 'EUR' ? 'EUR' : 'CHF'
     // A custom package is a negotiated agreement that replaces plan purchase
     // while it runs. Row level security scopes this read to the caller's own
     // organization, so the query does not filter by id itself.
@@ -80,8 +89,11 @@ export default defineEventHandler(async (event) => {
       packageProposal: proposal.rows[0] || null,
       // What a credit costs the customer, so the page can price a top-up
       // before asking for one instead of leaving the amount a mystery.
-      creditPriceCents: (await creditPricing(client)).creditPriceCents,
-      platformCurrency,
+      creditPriceCents: countryPriced ? rates!.credit_price_cents : (await creditPricing(client)).creditPriceCents,
+      postPriceCents: rates?.post_price_cents ?? 0,
+      videoPriceCents: rates?.video_price_cents ?? 0,
+      // Country amounts are stored in the country's currency already.
+      platformCurrency: countryPriced ? currency : platformCurrency,
       currency,
     }
   })
@@ -93,6 +105,9 @@ export default defineEventHandler(async (event) => {
     exchangeRate,
     // Keep per-credit precision; the UI rounds only the requested total.
     creditPrice: convertCurrency(creditPriceCents / 100, exchangeRate, 4),
+    // What a post and a video cost this business, in the currency shown.
+    postPrice: convertCurrency(postPriceCents / 100, exchangeRate, 4),
+    videoPrice: convertCurrency(videoPriceCents / 100, exchangeRate, 4),
     packageProposal: packageProposal && {
       id: packageProposal.id,
       name: packageProposal.name,

@@ -2529,5 +2529,8 @@
   "brand.goalSuggestion.offers": "Promovo ofertat",
   "brand.goalSuggestion.trust": "Ndërto besim te klientët",
   "social.comingSoon": "Së shpejti",
-  "monthly.fixStep": "Plotëso"
+  "monthly.fixStep": "Plotëso",
+  "onboarding.country": "Shteti",
+  "onboarding.countrySearch": "Kërko shtetin…",
+  "onboarding.countryPlaceholder": "Zgjidh shtetin"
 }

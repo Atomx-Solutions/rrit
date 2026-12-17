@@ -90,6 +90,18 @@ export default defineEventHandler(async (event) => {
         console.error(`Paddle transaction ${data.id}: invoice not issued`, error)
       }
     }
+    // A card or address from another country than the one the business
+    // registered in is marked for the superadmin; the payment goes through.
+    if (paid && data.id && buyer?.country) {
+      await client.query('SAVEPOINT billing_country')
+      try {
+        await client.query('SELECT app.note_billing_country($1,$2)', [data.id, buyer.country.toUpperCase()])
+        await client.query('RELEASE SAVEPOINT billing_country')
+      } catch (error) {
+        await client.query('ROLLBACK TO SAVEPOINT billing_country')
+        console.error(`Paddle transaction ${data.id}: billing country not checked`, error)
+      }
+    }
     // Paddle tells whether the subscription will charge again: a cancellation
     // made in Paddle, by the customer here, or after payments kept failing.
     if (data.id && (payload.event_type === 'subscription.updated' || payload.event_type === 'subscription.canceled'))

@@ -7,8 +7,10 @@ import { recordAuditEvent, transitionMetadata } from '../utils/audit'
 import { setTenantContext, setUserContext } from '../utils/database'
 import { getBrandForBusiness } from '../utils/brands'
 import { recordAcquisition } from '../utils/acquisition'
+import { isCountryCode } from '../../shared/utils/countries'
 const schema = z.object({
   name: z.string().trim().min(2).max(120),
+  countryCode: z.string().refine(isCountryCode),
   city: z.string().trim().min(2).max(120),
   industry: z.string().max(200),
   description: z.string().trim().min(10).max(2000),
@@ -37,14 +39,15 @@ const schema = z.object({
  */
 async function insertOrganization(
   client: PoolClient,
-  input: { id: string; slug: string; name: string; userId: string },
+  input: { id: string; slug: string; name: string; userId: string; countryCode: string },
 ) {
   const insert = (slug: string) =>
-    client.query('INSERT INTO organizations (id, slug, name, created_by) VALUES ($1, $2, $3, $4)', [
+    client.query('INSERT INTO organizations (id, slug, name, created_by, country_code) VALUES ($1, $2, $3, $4, $5)', [
       input.id,
       slug,
       input.name,
       input.userId,
+      input.countryCode,
     ])
   await client.query('SAVEPOINT organization_slug')
   try {
@@ -121,7 +124,11 @@ export default defineEventHandler(async (event) => {
     // otherwise a plain INSERT passes the policy's created_by check.
     const existingOrganization = await client.query('SELECT 1 FROM organizations WHERE id=$1', [id])
     if (!existingOrganization.rowCount)
-      await insertOrganization(client, { id, slug, name: parsed.data.name, userId: user.id })
+      await insertOrganization(client, { id, slug, name: parsed.data.name, userId: user.id, countryCode: parsed.data.countryCode })
+    // The country sets the prices, so the business chooses it once: an
+    // invited organization gets it here, and only the superadmin changes it.
+    else
+      await client.query('UPDATE organizations SET country_code=$2 WHERE id=$1 AND country_code IS NULL', [id, parsed.data.countryCode])
     await setTenantContext(client, { userId: user.id, organizationId: id })
     await client.query(
       `INSERT INTO organization_memberships (organization_id, user_id, role, brand_scope)

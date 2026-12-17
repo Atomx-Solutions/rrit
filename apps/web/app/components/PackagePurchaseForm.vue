@@ -16,12 +16,17 @@ const props = withDefaults(
     signedIn?: boolean
     currency?: 'EUR' | 'CHF'
     exchangeRate?: number
+    /** The signed-in business's own rates, in `currency`; they win over the public ones. */
+    postPrice?: number
+    videoPrice?: number
     buying?: boolean
   }>(),
   {
     signedIn: false,
     currency: 'CHF',
     exchangeRate: 1,
+    postPrice: undefined,
+    videoPrice: undefined,
     buying: false,
   },
 )
@@ -44,8 +49,8 @@ const { data: options } = await useFetch<{
   server: false,
 })
 const rate = computed(() => props.signedIn ? (props.exchangeRate || 1) : 1)
-const postPrice = computed(() => ((options.value?.postPriceCents || 0) / 100) * rate.value)
-const videoPrice = computed(() => ((options.value?.videoPriceCents || 0) / 100) * rate.value)
+const postPrice = computed(() => props.postPrice ?? ((options.value?.postPriceCents || 0) / 100) * rate.value)
+const videoPrice = computed(() => props.videoPrice ?? ((options.value?.videoPriceCents || 0) / 100) * rate.value)
 const total = computed(() => postPrice.value * posts.value + videoPrice.value * videos.value)
 const items = computed(() => [
   { name: 'posts' as const, label: t('purchase.posts'), icon: 'i-lucide-image', price: postPrice.value, min: 1 },

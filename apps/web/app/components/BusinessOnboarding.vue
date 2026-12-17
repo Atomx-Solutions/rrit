@@ -4,6 +4,7 @@ import { monthlyPlannerPath } from '~/utils/creation-route'
 import { readPendingPurchase } from '~/utils/pending-purchase'
 import { authClient } from '~/utils/auth-client'
 import { emptyWorkspace } from '~~/shared/utils/empty-workspace'
+import { countryOptions, isCountryCode } from '~~/shared/utils/countries'
 
 const { data, base, context, ready, applyBusiness, commit, syncing } = useWorkspace()
 const { setLocale, t, locale: activeLocale } = useI18n()
@@ -49,6 +50,7 @@ const {
   clear: clearRecovery,
 } = useDraft(`onboarding:${context.value?.id || data.value.preferences.email}`, {
   name: data.value.brand.name,
+  country: '',
   city: data.value.brand.city,
   industry: data.value.brand.industry,
   description: data.value.brand.description,
@@ -122,6 +124,29 @@ onMounted(async () => {
     // The count is only shown; the server still enforces the limit.
   }
 })
+// The country sets the prices and is chosen once. It starts at the country
+// the visitor is in, which the business only has to confirm.
+const countries = computed(() => countryOptions(activeLocale.value))
+// A business that exists already (an invited client) may have its country set;
+// then it is shown and cannot be changed here.
+const countryLocked = ref(false)
+onMounted(async () => {
+  try {
+    if (context.value) {
+      const { countryCode } = await $fetch<{ countryCode: string | null }>('/api/business/country')
+      if (isCountryCode(countryCode)) {
+        form.country = countryCode
+        countryLocked.value = true
+        return
+      }
+    }
+    if (form.country) return
+    const { country } = await $fetch<{ country: string | null }>('/api/geo')
+    if (!form.country && isCountryCode(country)) form.country = country
+  } catch {
+    // Without a guess the business simply picks its country.
+  }
+})
 const briefContext = computed(() => ({
   name: form.name,
   city: form.city,
@@ -137,6 +162,7 @@ async function next() {
     if (step.value === 0) {
       if (
         form.name.trim().length < 2 ||
+        !isCountryCode(form.country) ||
         form.city.trim().length < 2 ||
         !form.industry.trim() ||
         form.description.trim().length < 10 ||
@@ -152,6 +178,7 @@ async function next() {
             method: 'POST',
             body: {
               name: form.name,
+              countryCode: form.country,
               city: form.city,
               industry: form.industry,
               description: form.description,
@@ -165,6 +192,9 @@ async function next() {
           }),
         )
       else if (
+        !(countryLocked.value || (await $fetch('/api/business/country', {
+          method: 'PUT', body: { countryCode: form.country }, retry: 0,
+        }))) ||
         !(await commit((d) => {
           Object.assign(d.brand, {
             name: form.name,
@@ -286,7 +316,19 @@ async function finishLater() {
             :placeholder="t('onboarding.businessNamePlaceholder')"
         /></UFormField>
         <div class="grid sm:grid-cols-2 gap-4">
-          <UFormField :label="t('onboarding.city')" name="city" required
+          <UFormField
+            :label="t('onboarding.country')"
+            name="country"
+            required
+            ><USelectMenu
+              v-model="form.country"
+              :items="countries"
+              :disabled="countryLocked"
+              value-key="value"
+              :search-input="{ placeholder: t('onboarding.countrySearch') }"
+              :placeholder="t('onboarding.countryPlaceholder')"
+              class="w-full" /></UFormField
+          ><UFormField :label="t('onboarding.city')" name="city" required
             ><UInput
               v-model="form.city"
               required
@@ -294,7 +336,7 @@ async function finishLater() {
               maxlength="120"
               :placeholder="t('onboarding.cityPlaceholder')"
               class="w-full" /></UFormField
-          ><UFormField :label="t('onboarding.industry')" name="industry" required
+          ><UFormField :label="t('onboarding.industry')" name="industry" required class="sm:col-span-2"
             ><UInput
               v-model="form.industry"
               required
