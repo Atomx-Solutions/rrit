@@ -973,5 +973,7 @@
   "admin.countries.standardLoading": "Loading the standard prices…",
   "admin.countries.preview": "What the business sees",
   "admin.countries.insteadOf": "instead of {{price}}",
-  "admin.countries.saving": "{{percent}}% cheaper"
+  "admin.countries.saving": "{{percent}}% cheaper",
+  "admin.countries.timezone": "Time zone",
+  "admin.countries.timezoneHelp": "New businesses from this country start in this zone."
 }

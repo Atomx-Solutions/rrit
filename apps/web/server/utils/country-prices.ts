@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { adminServiceClient } from './admin-supabase'
 import { adminPlansFailure } from './admin-plans'
+import { TIMEZONE_OPTIONS } from '../../shared/schemas/workspace'
 
 export const countryCodeSchema = z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/)
 
@@ -9,6 +10,7 @@ export const countryPriceSchema = z.object({
   country_code: countryCodeSchema,
   language: z.enum(['sq', 'en', 'de', 'fr', 'it', 'tr']),
   currency: z.enum(['CHF', 'EUR']),
+  timezone: z.string().refine(value => TIMEZONE_OPTIONS.some(zone => zone.value === value)).nullable().default(null),
   post_price_cents: cents(1_000_000),
   video_price_cents: cents(1_000_000),
   credit_price_cents: cents(100_000),
@@ -27,7 +29,7 @@ function failure(error: { message: string }, fallback: string): never {
 export async function listCountryPrices(): Promise<CountryPrice[]> {
   const { data, error } = await adminServiceClient()
     .from('country_prices')
-    .select('country_code,language,currency,post_price_cents,video_price_cents,credit_price_cents,discount_percent,active')
+    .select('country_code,language,currency,timezone,post_price_cents,video_price_cents,credit_price_cents,discount_percent,active')
     .order('country_code')
   if (error) failure(error, 'server.ADMIN_STATS_LOAD_FAILED')
   return (data ?? []) as CountryPrice[]
@@ -69,7 +71,7 @@ async function activeCountry(countryCode: string): Promise<CountryPrice | null> 
   if (!languageCache || Date.now() - languageCache.at > COUNTRY_CACHE_MS) {
     const { data, error } = await adminServiceClient()
       .from('country_prices')
-      .select('country_code,language,currency,post_price_cents,video_price_cents,credit_price_cents,discount_percent,active')
+      .select('country_code,language,currency,timezone,post_price_cents,video_price_cents,credit_price_cents,discount_percent,active')
       .eq('active', true)
     if (error) {
       console.error('Country prices read failed.', { message: error.message })

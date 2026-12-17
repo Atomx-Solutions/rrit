@@ -147,6 +147,17 @@ onMounted(async () => {
     // Without a guess the business simply picks its country.
   }
 })
+// An invited business saves its country on its own; its time zone follows the
+// country when Admin gave that country one.
+const countryCurrency = ref<'EUR' | 'CHF' | null>(null)
+async function saveCountry() {
+  const saved = await $fetch<{ countryCode: string | null; timezone: string | null; currency: string | null }>('/api/business/country', {
+    method: 'PUT', body: { countryCode: form.country }, retry: 0,
+  })
+  if (saved.timezone && TIMEZONE_OPTIONS.some(zone => zone.value === saved.timezone)) form.timezone = saved.timezone
+  if (saved.currency === 'EUR' || saved.currency === 'CHF') countryCurrency.value = saved.currency
+  return true
+}
 const briefContext = computed(() => ({
   name: form.name,
   city: form.city,
@@ -192,9 +203,7 @@ async function next() {
           }),
         )
       else if (
-        !(countryLocked.value || (await $fetch('/api/business/country', {
-          method: 'PUT', body: { countryCode: form.country }, retry: 0,
-        }))) ||
+        !(await saveCountry()) ||
         !(await commit((d) => {
           Object.assign(d.brand, {
             name: form.name,
@@ -209,6 +218,7 @@ async function next() {
             timezone: form.timezone,
             locale: form.locale,
           })
+          if (countryCurrency.value) d.preferences.currency = countryCurrency.value
           d.onboarding = 1
         }))
       )

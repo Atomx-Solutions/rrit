@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { DEFAULT_PACKAGE_REQUEST } from '~~/shared/utils/package-defaults'
 import { countryName, countryOptions } from '~~/shared/utils/countries'
+import { TIMEZONE_OPTIONS } from '~~/shared/schemas/workspace'
 
 definePageMeta({ layout: 'admin', middleware: 'superadmin' })
 
@@ -10,6 +11,7 @@ type CountryPrice = {
   country_code: string
   language: Language
   currency: Currency
+  timezone: string | null
   post_price_cents: number
   video_price_cents: number
   credit_price_cents: number
@@ -36,6 +38,7 @@ const languageItems = computed(() => (['sq', 'en', 'de', 'fr', 'it', 'tr'] as co
   const name = new Intl.DisplayNames([locale.value], { type: 'language' }).of(value) || value
   return { value, label: name.charAt(0).toLocaleUpperCase(locale.value) + name.slice(1) }
 }))
+const timezoneItems = computed(() => TIMEZONE_OPTIONS.map(zone => ({ value: zone.value, label: t(zone.labelKey) })))
 const currencyItems = [{ value: 'EUR', label: 'EUR (€)' }, { value: 'CHF', label: 'CHF' }]
 
 const money = (cents: number, currency: string) =>
@@ -56,7 +59,7 @@ const platformCurrency = computed<Currency>(() => platform.value?.package_curren
 const editing = ref<CountryPrice | null>(null)
 const formOpen = ref(false)
 const form = reactive({
-  country_code: '', language: 'sq' as Language, currency: 'EUR' as Currency,
+  country_code: '', language: 'sq' as Language, currency: 'EUR' as Currency, timezone: 'Europe/Tirane',
   mode: 'discount' as 'fixed' | 'discount', discount: 50,
   post: 0, video: 0, credit: 0, active: true,
 })
@@ -113,12 +116,12 @@ function openForm(row: CountryPrice | null) {
   editing.value = row
   Object.assign(form, row
     ? {
-        country_code: row.country_code, language: row.language, currency: row.currency,
+        country_code: row.country_code, language: row.language, currency: row.currency, timezone: row.timezone ?? 'Europe/Tirane',
         mode: row.discount_percent ? 'discount' : 'fixed', discount: row.discount_percent ?? 50,
         post: row.post_price_cents / 100, video: row.video_price_cents / 100, credit: row.credit_price_cents / 100,
         active: row.active,
       }
-    : { country_code: '', language: 'sq', currency: 'EUR', mode: 'discount', discount: 50, post: 0, video: 0, credit: 0, active: true })
+    : { country_code: '', language: 'sq', currency: 'EUR', timezone: 'Europe/Tirane', mode: 'discount', discount: 50, post: 0, video: 0, credit: 0, active: true })
   // A new row opens on a discount; its prices come from the standard ones at
   // once, as the watcher only runs when something changes. A saved row keeps
   // the amounts it was saved with.
@@ -144,7 +147,7 @@ async function save(row: CountryPrice) {
 async function submit() {
   if (formInvalid.value || busy.value) return
   const saved = await save({
-    country_code: form.country_code, language: form.language, currency: form.currency,
+    country_code: form.country_code, language: form.language, currency: form.currency, timezone: form.timezone,
     post_price_cents: cents(form.post), video_price_cents: cents(form.video),
     credit_price_cents: Math.max(1, cents(form.credit)),
     discount_percent: form.mode === 'discount' ? form.discount : null,
@@ -264,12 +267,15 @@ async function remove() {
                   class="w-full"
                 />
               </UFormField>
-              <div class="grid gap-4 sm:grid-cols-2">
+              <div class="grid gap-4 sm:grid-cols-3">
                 <UFormField name="language" :label="t('admin.countries.language')" :help="t('admin.countries.languageHelp')">
                   <USelect v-model="form.language" :items="languageItems" class="w-full" />
                 </UFormField>
                 <UFormField name="currency" :label="t('admin.countries.currency')">
                   <USelect v-model="form.currency" :items="currencyItems" class="w-full" />
+                </UFormField>
+                <UFormField name="timezone" :label="t('admin.countries.timezone')" :help="t('admin.countries.timezoneHelp')">
+                  <USelect v-model="form.timezone" :items="timezoneItems" class="w-full" />
                 </UFormField>
               </div>
             </section>

@@ -102,6 +102,17 @@ export default defineEventHandler(async (event) => {
   try {
     await client.query('BEGIN')
     await setUserContext(client, user.id)
+    // A country Admin gave a time zone starts the business there, whatever
+    // zone the browser reported.
+    const defaults = (await client.query<{ timezone: string | null; currency: string }>(
+      'SELECT * FROM public.country_defaults($1)', [parsed.data.countryCode],
+    )).rows[0]
+    const timezone = defaults?.timezone && ianaTimezoneSchema.safeParse(defaults.timezone).success
+      ? defaults.timezone
+      : parsed.data.timezone
+    state.preferences.timezone = timezone
+    // The currency starts as the country's; the business may change it later.
+    if (defaults?.currency === 'EUR' || defaults?.currency === 'CHF') state.preferences.currency = defaults.currency
     // An invited client already owns a business row, created on acceptance so
     // the organization keeps the id its package is attached to. Onboarding is
     // what fills that row, so the conflict updates it — but only while
@@ -147,7 +158,7 @@ export default defineEventHandler(async (event) => {
         slug,
         parsed.data.name,
         JSON.stringify(state.brand),
-        parsed.data.timezone,
+        timezone,
         parsed.data.locale,
         parsed.data.industry.trim() || 'general',
       ],

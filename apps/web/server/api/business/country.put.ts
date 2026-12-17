@@ -19,6 +19,11 @@ export default defineEventHandler(async (event) => {
         WHERE id=$1 RETURNING country_code`,
       [business.id, body.data.countryCode],
     )
-    return { countryCode: result.rows[0]?.country_code ?? null }
+    const countryCode = result.rows[0]?.country_code ?? null
+    // The time zone and currency onboarding saves next, when Admin set this country.
+    const defaults = countryCode
+      ? (await client.query<{ timezone: string | null; currency: string }>('SELECT * FROM public.country_defaults($1)', [countryCode])).rows[0]
+      : undefined
+    return { countryCode, timezone: defaults?.timezone ?? null, currency: defaults?.currency ?? null }
   })
 })

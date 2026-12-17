@@ -973,5 +973,7 @@
   "admin.countries.standardLoading": "Po ngarkohen çmimet standarde…",
   "admin.countries.preview": "Çfarë sheh biznesi",
   "admin.countries.insteadOf": "në vend të {{price}}",
-  "admin.countries.saving": "{{percent}}% më lirë"
+  "admin.countries.saving": "{{percent}}% më lirë",
+  "admin.countries.timezone": "Zona kohore",
+  "admin.countries.timezoneHelp": "Bizneset e reja nga ky shtet nisin në këtë zonë."
 }
