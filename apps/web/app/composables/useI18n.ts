@@ -1,4 +1,5 @@
 import { authScopeForPath } from '~~/shared/utils/auth-scope'
+import { LOCALE_AUTO_COOKIE } from '~~/shared/utils/locale-cookies'
 import { dictionaryFor, isDictionaryReady, loadDictionary, type AppLanguage } from '~/utils/dictionary'
 
 export type AppLocale = 'sq-XK' | 'en-US' | 'de-CH' | 'it-CH' | 'fr-CH' | 'tr-TR'
@@ -57,26 +58,30 @@ export function useI18n() {
     return value.replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(params[name] ?? ''))
   }
 
-  function apply(next: AppLocale) {
+  // Set while the language came from the visitor's country, not from them.
+  const autoCookie = useCookie<string | null>(LOCALE_AUTO_COOKIE)
+  function apply(next: AppLocale, chosen: boolean) {
     locale.value = next
     cookie.value = next
+    if (chosen) autoCookie.value = null
     if (import.meta.client) {
       document.documentElement.lang = next
       window.dispatchEvent(new CustomEvent('rrit-locale-change', { detail: next }))
     }
   }
 
-  function setLocale(value: string) {
+  /** `chosen`: the person picked this language, so it no longer follows their country. */
+  function setLocale(value: string, { chosen = false }: { chosen?: boolean } = {}) {
     const next = localeForPage(value)
     const language = languageForLocale(next)
     const admin = needsAdminDictionary()
     // Switch only once the new dictionary is in hand: applying it earlier would
     // render translation keys instead of text.
     if (isDictionaryReady(language, admin)) {
-      apply(next)
+      apply(next, chosen)
       return
     }
-    void loadDictionary(language, admin).then(() => apply(next))
+    void loadDictionary(language, admin).then(() => apply(next, chosen))
   }
 
   return { locale, language: computed(() => languageForLocale(locale.value)), t, setLocale }

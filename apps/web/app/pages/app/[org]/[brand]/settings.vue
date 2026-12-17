@@ -34,7 +34,7 @@ const { form, clear, recovered, localError } = useDraft(`${base.value}:preferenc
 watch(
   () => form.locale,
   (value) => {
-    if (value) setLocale(value)
+    if (value) setLocale(value, { chosen: true })
   },
 )
 const baseline = ref(JSON.stringify(form))

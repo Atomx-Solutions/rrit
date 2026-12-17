@@ -107,7 +107,7 @@ const ownedPhotos = computed(() =>
 watch(
   () => form.locale,
   (value) => {
-    if (value) setLocale(value)
+    if (value) setLocale(value, { chosen: true })
   },
 )
 const steps = computed(() => [
