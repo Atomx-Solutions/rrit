@@ -1,5 +1,5 @@
 import { createBrowserClient } from '@supabase/ssr'
-import type { AuthError, Session } from '@supabase/supabase-js'
+import type { AuthError, EmailOtpType, Session } from '@supabase/supabase-js'
 import { ADMIN_AUTH_STORAGE_KEY, type AuthScope } from '~~/shared/utils/auth-scope'
 
 const clients = new Map<AuthScope, ReturnType<typeof createBrowserClient>>()
@@ -111,6 +111,16 @@ function createAuthClient(scope: AuthScope) {
           data: { session: null },
           error: { message: callbackError, code: 'callback_error' },
         }
+
+      // Email links carry a token hash instead of a PKCE code, so they work in
+      // any browser and a mail scanner's GET of the page does not spend them.
+      const tokenHash = url.searchParams.get('token_hash')
+      const type = url.searchParams.get('type') as EmailOtpType | null
+      if (tokenHash && type) {
+        const verified = await auth().verifyOtp({ token_hash: tokenHash, type })
+        if (verified.error) return { data: { session: null }, ...errorResult(verified.error) }
+        return { data: { session: verified.data.session }, error: null }
+      }
 
       const initialized = await auth().initialize()
       if (initialized.error) return { data: { session: null }, ...errorResult(initialized.error) }
