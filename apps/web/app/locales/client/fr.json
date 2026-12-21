@@ -2548,5 +2548,22 @@
   "cookies.analyticsTitle": "Cookies d'analyse",
   "cookies.analyticsDescription": "Nous aident à analyser et améliorer votre expérience.",
   "cookies.save": "Enregistrer les préférences",
-  "cookies.alwaysOn": "Toujours actifs"
+  "cookies.alwaysOn": "Toujours actifs",
+  "onboarding.website": "Adresse du site web",
+  "onboarding.websitePlaceholder": "p. ex. www.votreentreprise.ch",
+  "onboarding.websiteFill": "Remplir avec l’IA",
+  "onboarding.websiteReading": "Lecture du site… cela prend généralement 10 à 30 secondes.",
+  "onboarding.websiteFilled": "Les champs ont été remplis depuis votre site. Vérifiez-les et corrigez-les avant de continuer.",
+  "onboarding.websiteFailed": "Le site n’a pas pu être lu. Veuillez remplir les champs vous-même.",
+  "server.WEBSITE_URL_INVALID": "Cela ne ressemble pas à une adresse de site web. Vérifiez-la et réessayez.",
+  "server.WEBSITE_UNREACHABLE": "Le site n’a pas pu être ouvert. Vérifiez l’adresse ou remplissez les champs vous-même.",
+  "server.WEBSITE_EMPTY": "Ce site contient trop peu de texte. Veuillez remplir les champs vous-même.",
+  "server.WEBSITE_IMPORT_BUSY": "Trop de demandes en même temps. Veuillez réessayer dans un instant.",
+  "server.WEBSITE_IMPORTS_USED": "La lecture du site a déjà été utilisée. Veuillez remplir les champs vous-même.",
+  "onboarding.hasWebsite": "Votre entreprise a-t-elle un site web ?",
+  "onboarding.entry.website": "Oui, j’ai un site web",
+  "onboarding.entry.websiteHint": "L’IA le lit et remplit les champs pour vous. Vous n’avez qu’à vérifier.",
+  "onboarding.entry.manual": "Non, remplir manuellement",
+  "onboarding.entry.manualHint": "Saisissez vous-même les informations de votre entreprise.",
+  "onboarding.entry.switchManual": "Remplir manuellement"
 }
