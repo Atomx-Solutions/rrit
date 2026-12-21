@@ -180,6 +180,13 @@ export default defineNuxtConfig({
       paddleEnvironment: process.env.NUXT_PUBLIC_PADDLE_ENV || process.env.PADDLE_ENV || 'sandbox',
       // Public site-ownership token Bing Webmaster Tools gives (msvalidate.01).
       bingSiteVerification: process.env.NUXT_PUBLIC_BING_SITE_VERIFICATION || '',
+      // Microsoft Clarity runs only in production builds. Preview deploys build with
+      // VERCEL_ENV=preview and get no ID; the env name has no NUXT_PUBLIC_ prefix so
+      // nothing can switch it on at runtime.
+      clarityProjectId:
+        (process.env.VERCEL_ENV ?? 'production') === 'production' && process.env.NODE_ENV === 'production'
+          ? process.env.CLARITY_PROJECT_ID || ''
+          : '',
     },
   },
   routeRules: {

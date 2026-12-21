@@ -2532,5 +2532,21 @@
   "monthly.fixStep": "Compléter",
   "onboarding.country": "Pays",
   "onboarding.countrySearch": "Rechercher un pays…",
-  "onboarding.countryPlaceholder": "Choisir le pays"
+  "onboarding.countryPlaceholder": "Choisir le pays",
+  "cookies.bannerLabel": "Cookies",
+  "cookies.bannerDescription": "Nous utilisons des cookies pour améliorer votre expérience sur Framic.",
+  "cookies.learnMore": "En savoir plus",
+  "cookies.accept": "Tout accepter",
+  "cookies.reject": "Nécessaires uniquement",
+  "cookies.settings": "Paramètres des cookies",
+  "policy.cookiesTitle": "Cookies",
+  "policy.cookiesNecessary": "Les cookies essentiels permettent au site de fonctionner.",
+  "policy.cookiesAnalytics": "Les cookies d'analyse nous aident à améliorer notre service, avec votre consentement.",
+  "cookies.settingsDescription": "Gérez vos préférences.",
+  "cookies.necessaryTitle": "Cookies nécessaires",
+  "cookies.necessaryDescription": "Indispensables au fonctionnement du site.",
+  "cookies.analyticsTitle": "Cookies d'analyse",
+  "cookies.analyticsDescription": "Nous aident à analyser et améliorer votre expérience.",
+  "cookies.save": "Enregistrer les préférences",
+  "cookies.alwaysOn": "Toujours actifs"
 }

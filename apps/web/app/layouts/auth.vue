@@ -33,6 +33,6 @@ const { t } = useI18n()
           :aria-label="t('public.backToFramic')"
         />
       </UTooltip><slot />
-    </main>
+    </main><CookieBanner />
   </div>
 </template>

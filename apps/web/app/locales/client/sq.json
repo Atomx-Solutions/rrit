@@ -2532,5 +2532,21 @@
   "monthly.fixStep": "Plotëso",
   "onboarding.country": "Shteti",
   "onboarding.countrySearch": "Kërko shtetin…",
-  "onboarding.countryPlaceholder": "Zgjidh shtetin"
+  "onboarding.countryPlaceholder": "Zgjidh shtetin",
+  "cookies.bannerLabel": "Cookies",
+  "cookies.bannerDescription": "Përdorim cookies për të përmirësuar përvojën tënde në Framic.",
+  "cookies.learnMore": "Mëso më shumë",
+  "cookies.accept": "Prano të gjitha",
+  "cookies.reject": "Vetëm të nevojshmet",
+  "cookies.settings": "Cilësimet e cookies",
+  "policy.cookiesTitle": "Cookies",
+  "policy.cookiesNecessary": "Cookies e nevojshme mundësojnë funksionimin e faqes.",
+  "policy.cookiesAnalytics": "Cookies analitike na ndihmojnë të përmirësojmë shërbimin tonë, me pëlqimin tënd.",
+  "cookies.settingsDescription": "Menaxho preferencat e tua.",
+  "cookies.necessaryTitle": "Cookies të nevojshme",
+  "cookies.necessaryDescription": "Të nevojshme për funksionimin e faqes.",
+  "cookies.analyticsTitle": "Cookies analitike",
+  "cookies.analyticsDescription": "Për analizimin dhe përmirësimin e përvojës.",
+  "cookies.save": "Ruaj preferencat",
+  "cookies.alwaysOn": "Gjithmonë aktive"
 }

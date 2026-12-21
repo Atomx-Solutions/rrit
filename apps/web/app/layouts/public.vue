@@ -127,10 +127,12 @@ const links = computed(() =>
     active: (id === 'pricing' && route.path === '/pricing') || activeSection.value === id,
     onSelect: (event: Event) => goToSection(id, event),
   })))
+const { askConsent: analyticsAvailable, reopen: reopenCookieChoice } = useAnalyticsConsent()
 const legal = computed(() => [
   { label: t('public.privacy'), to: '/privacy' },
   { label: t('public.terms'), to: '/terms' },
   { label: t('public.refund'), to: '/refund' },
+  ...(analyticsAvailable ? [{ label: t('cookies.settings'), onSelect: reopenCookieChoice }] : []),
 ])
 const { canRegister } = useLandingOffer()
 const { to: offerCtaPath, labelKey: offerCtaLabelKey } = publicOfferCta
@@ -335,6 +337,6 @@ const year = new Date().getFullYear()
       </template>
       <template #left>© {{ year }} Framic</template>
       <UNavigationMenu :items="legal" :ui="{ root: 'max-w-full', list: 'flex-wrap justify-center' }" />
-    </UFooter>
+    </UFooter><CookieBanner />
   </div>
 </template>
