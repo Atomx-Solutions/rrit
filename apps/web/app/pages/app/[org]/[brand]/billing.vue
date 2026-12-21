@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { DEFAULT_PACKAGE_REQUEST } from '~~/shared/utils/package-defaults'
+import type { BillingProfile } from '~~/shared/utils/billing-profile'
 import { clearPendingPurchase, readPendingPurchase } from '~/utils/pending-purchase'
 import { monthlyPlannerPath } from '~/utils/creation-route'
 
@@ -192,6 +193,33 @@ const videoPrice = computed(() => billing.value?.videoPrice
   ?? ((platformPricing.value?.videoPriceCents ?? 0) / 100) * (billing.value?.exchangeRate || 1))
 const postPrice = computed(() => billing.value?.postPrice
   ?? ((platformPricing.value?.postPriceCents ?? 0) / 100) * (billing.value?.exchangeRate || 1))
+// Who buys, a private person or a business whose details go to Paddle and onto
+// the invoice, is asked once at the first purchase and changed from this page.
+type BuyerAnswer = { confirmed: boolean; changed: boolean }
+const buyerDialog = ref<{ ask: (options?: { edit?: boolean }) => Promise<BuyerAnswer> } | null>(null)
+const billingProfile = ref<BillingProfile | null>(null)
+onMounted(async () => {
+  try {
+    billingProfile.value = (await $fetch<{ profile: BillingProfile | null }>('/api/billing/profile')).profile
+  } catch {
+    // The card only shows the answer; a purchase still asks when none is saved.
+  }
+})
+function forgetPreparedProposal(answer?: BuyerAnswer) {
+  // A transaction prepared before the details changed would not carry them.
+  if (answer?.changed) {
+    preparedProposalId.value = null
+    preparedTransactionId.value = null
+  }
+}
+async function confirmBuyer() {
+  const answer = await buyerDialog.value?.ask()
+  forgetPreparedProposal(answer)
+  return !!answer?.confirmed
+}
+async function editBuyer() {
+  forgetPreparedProposal(await buyerDialog.value?.ask({ edit: true }))
+}
 // Posts, videos and credits are bought on top of the running package and
 // paid straight away; the server prices them, the page only says how many.
 const buyingAddOn = ref(false)
@@ -204,6 +232,7 @@ async function buyAddOn(items: { posts?: number; videos?: number; credits?: numb
   videoRequestOpen.value = false
   creditRequestOpen.value = false
   try {
+    if (!(await confirmBuyer())) return
     const [{ transactionId }] = await Promise.all([
       $fetch<{ transactionId: string }>('/api/billing/addon-payment', { method: 'POST', body: items }),
       loadPaddle(),
@@ -216,6 +245,7 @@ async function buyAddOn(items: { posts?: number; videos?: number; credits?: numb
     const code = data?.data?.code || data?.code
     showError(code === 'PADDLE_NOT_CONFIGURED'
       ? t('billing.paymentNotConfigured')
+      : code === 'BILLING_PROFILE_REJECTED' ? t('server.BILLING_PROFILE_REJECTED')
       : code === 'PAYMENT_BELOW_MINIMUM' || code === 'ACTIVE_PACKAGE_REQUIRED'
         ? (data?.message || t('billing.paymentFailed'))
         : t('billing.paymentFailed'))
@@ -229,6 +259,7 @@ async function buyPackage(value: { posts: number; videos: number; autoRenew: boo
   buyingAddOn.value = true
   requestOpen.value = false
   try {
+    if (!(await confirmBuyer())) return
     const [{ transactionId }] = await Promise.all([
       $fetch<{ transactionId: string }>('/api/billing/package-purchase', { method: 'POST', body: value }),
       loadPaddle(),
@@ -242,6 +273,7 @@ async function buyPackage(value: { posts: number; videos: number; autoRenew: boo
     const code = data?.data?.code || data?.code
     showError(code === 'PADDLE_NOT_CONFIGURED'
       ? t('billing.paymentNotConfigured')
+      : code === 'BILLING_PROFILE_REJECTED' ? t('server.BILLING_PROFILE_REJECTED')
       : code === 'PAYMENT_BELOW_MINIMUM' || code === 'PACKAGE_ACTIVE_EXISTS'
         ? (data?.message || t('billing.paymentFailed'))
         : t('billing.paymentFailed'))
@@ -437,24 +469,33 @@ async function payForProposal() {
   offerOpen.value = false
   payingProposal.value = true
   try {
+      await offerClosed
+      if (!(await confirmBuyer())) return
       const [transactionId] = await Promise.all([
         preparedProposalId.value === packageProposal.value.id && preparedTransactionId.value
           ? Promise.resolve(preparedTransactionId.value)
           : prepareProposalPayment(),
         loadPaddle(),
       ])
-      await offerClosed
       if (!paddleReady.value || !window.Paddle) throw new Error('PADDLE_CHECKOUT_UNAVAILABLE')
       checkoutKind = 'proposal'
       window.Paddle.Checkout.open({ transactionId, settings: { showAddDiscounts: true } })
   } catch (error) {
-    const data = (error as { data?: { data?: { code?: string }; code?: string } }).data
-    showError((data?.data?.code || data?.code) === 'PADDLE_NOT_CONFIGURED'
+    const data = (error as { data?: { data?: { code?: string }; code?: string; message?: string } }).data
+    const code = data?.data?.code || data?.code
+    showError(code === 'PADDLE_NOT_CONFIGURED'
       ? t('billing.paymentNotConfigured')
-      : t('billing.paymentFailed'))
+      : code === 'BILLING_PROFILE_REJECTED'
+        ? t('server.BILLING_PROFILE_REJECTED')
+        : t('billing.paymentFailed'))
   } finally {
     payingProposal.value = false
   }
+}
+// Preparing ahead on hover only speeds up the click; a failure (for example
+// no buyer chosen yet) is left for the click to handle.
+function prefetchProposalPayment() {
+  prepareProposalPayment().catch(() => {})
 }
 async function prepareProposalPayment() {
   const proposal = packageProposal.value
@@ -522,10 +563,11 @@ async function declineProposal() {
       </div>
       <div class="grid grid-cols-[auto_1fr] gap-2 border-t border-default p-3 sm:flex sm:justify-end sm:p-4">
         <UButton color="neutral" variant="ghost" size="lg" :loading="decliningProposal" :label="t('billing.packageProposalDecline')" @click.stop="declineProposal" />
-        <UButton icon="i-lucide-credit-card" size="lg" block class="sm:w-auto" :loading="payingProposal" :label="t('billing.payNow')" @mouseenter="prepareProposalPayment" @focus="prepareProposalPayment" @click.stop="payForProposal" />
+        <UButton icon="i-lucide-credit-card" size="lg" block class="sm:w-auto" :loading="payingProposal" :label="t('billing.payNow')" @mouseenter="prefetchProposalPayment" @focus="prefetchProposalPayment" @click.stop="payForProposal" />
       </div>
     </UCard>
 
+    <BillingBuyerDialog ref="buyerDialog" @saved="billingProfile = $event" />
     <UModal v-model:open="offerOpen" :title="t('billing.packageProposalTitle')" @after:leave="onOfferAfterLeave">
       <template #body>
         <div v-if="packageProposal" class="space-y-5">
@@ -674,6 +716,24 @@ async function declineProposal() {
           </p>
           <UProgress :model-value="usagePercentage(item)" size="sm" :color="usageState(item) === 'exhausted' ? 'error' : usageState(item) === 'warning' ? 'warning' : 'primary'" />
         </div>
+      </div>
+    </UCard>
+
+    <!-- Who the invoices are made out to, chosen at the first purchase. -->
+    <UCard v-if="billingProfile" as="section" :ui="{ body: 'p-4 sm:p-5' }">
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <UIcon :name="billingProfile.isBusiness ? 'i-lucide-building-2' : 'i-lucide-user-round'" class="size-5" />
+        </div>
+        <div class="min-w-0 flex-1">
+          <h2 class="text-sm font-semibold">{{ t('billing.buyer.cardTitle') }}</h2>
+          <p class="mt-0.5 truncate text-sm text-muted">
+            {{ billingProfile.isBusiness
+              ? `${billingProfile.legalName} · ${billingProfile.taxId}`
+              : t('billing.buyer.private') }}
+          </p>
+        </div>
+        <UButton color="neutral" variant="outline" icon="i-lucide-pencil" :label="t('billing.buyer.edit')" @click="editBuyer" />
       </div>
     </UCard>
 

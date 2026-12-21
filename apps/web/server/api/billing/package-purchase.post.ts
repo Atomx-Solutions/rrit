@@ -42,6 +42,6 @@ export default defineEventHandler(async (event) => {
       if (failure) throw createError({ ...failure, data: { code } })
       throw error
     }
-    return startPackagePayment(client, business.id, packageId, body.data.autoRenew)
+    return startPackagePayment(client, business.id, packageId, body.data.autoRenew, user.email)
   })
 })
