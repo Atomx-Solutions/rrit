@@ -2532,5 +2532,21 @@
   "monthly.fixStep": "Tamamla",
   "onboarding.country": "Ülke",
   "onboarding.countrySearch": "Ülke ara…",
-  "onboarding.countryPlaceholder": "Ülke seç"
+  "onboarding.countryPlaceholder": "Ülke seç",
+  "cookies.bannerLabel": "Çerezler",
+  "cookies.bannerDescription": "Framic'te deneyiminizi iyileştirmek için çerezler kullanıyoruz.",
+  "cookies.learnMore": "Daha fazla bilgi",
+  "cookies.accept": "Tümünü kabul et",
+  "cookies.reject": "Yalnızca zorunlu",
+  "cookies.settings": "Çerez ayarları",
+  "policy.cookiesTitle": "Çerezler",
+  "policy.cookiesNecessary": "Zorunlu çerezler sitenin çalışmasını sağlar.",
+  "policy.cookiesAnalytics": "Analiz çerezleri, onayınızla hizmetimizi iyileştirmemize yardımcı olur.",
+  "cookies.settingsDescription": "Tercihlerinizi yönetin.",
+  "cookies.necessaryTitle": "Zorunlu çerezler",
+  "cookies.necessaryDescription": "Sitenin çalışması için gereklidir.",
+  "cookies.analyticsTitle": "Analiz çerezleri",
+  "cookies.analyticsDescription": "Deneyiminizi analiz edip iyileştirmemize yardımcı olur.",
+  "cookies.save": "Tercihleri kaydet",
+  "cookies.alwaysOn": "Her zaman açık"
 }

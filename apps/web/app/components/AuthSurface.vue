@@ -50,6 +50,14 @@ const schema = z
     message: t('auth.validationPasswordMatch'),
     path: ['confirm'],
   })
+// Conversion events: names only, never what was typed.
+const conversion = useConversion()
+let signupStarted = false
+function markSignupStarted() {
+  if (props.mode !== 'signup' || signupStarted) return
+  signupStarted = true
+  conversion.track('signup_started')
+}
 const busy = ref(false)
 const googleBusy = ref(false)
 const error = ref('')
@@ -121,8 +129,14 @@ async function finishCallback() {
     // Google creates the account without the sign-up form, so the terms are
     // accepted here before the person goes any further.
     else if (!result.data.session.user.user_metadata?.terms_accepted_at) needsConsent.value = true
-    else await navigateTo(safeRedirect(route.query.next, '/onboarding'), { replace: true })
+    else {
+      // An account that already accepted the terms existed before: a sign-in.
+      await conversion.finishGoogle('login_completed')
+      await navigateTo(safeRedirect(route.query.next, '/onboarding'), { replace: true })
+    }
+    if (error.value) await finishFailedGoogle()
   } catch (caught) {
+    await finishFailedGoogle()
     error.value = errorText({ message: caught instanceof Error ? caught.message : '' })
   } finally {
     busy.value = false
@@ -136,12 +150,22 @@ async function acceptConsent() {
   try {
     const result = await authClient.acceptTerms()
     if (result.error) error.value = errorText(result.error)
-    else await navigateTo(safeRedirect(route.query.next, '/onboarding'), { replace: true })
+    else {
+      // A Google identity seen for the first time: the account was just created.
+      await conversion.finishGoogle('signup_completed')
+      await navigateTo(safeRedirect(route.query.next, '/onboarding'), { replace: true })
+    }
   } finally {
     busy.value = false
   }
 }
+// A Google sign-up that did not end in an account counts as failed.
+async function finishFailedGoogle() {
+  if (conversion.googlePending() === 'signup') await conversion.finishGoogle('signup_failed')
+  else conversion.forgetGoogle()
+}
 async function declineConsent() {
+  conversion.forgetGoogle()
   await authClient.signOut()
   await navigateTo('/login', { replace: true })
 }
@@ -253,13 +277,17 @@ async function submit() {
         password: state.password,
         callbackURL: '/auth/callback?next=/onboarding',
       })
-      if (result.error) error.value = errorText(result.error)
-      else {
+      if (result.error) {
+        conversion.track('signup_failed')
+        error.value = errorText(result.error)
+      } else {
+        const sent = conversion.beforeLeaving('signup_completed')
         const verificationRequired =
           capabilities.value?.emailVerificationRequired === true || !result.data.session
         pendingEmail.value = verificationRequired ? state.email.trim() : ''
         state.password = ''
         clearNuxtData('account-sessions')
+        await sent
         await navigateTo(verificationRequired ? '/verify-email' : '/onboarding')
       }
     } else if (props.mode === 'login') {
@@ -275,6 +303,7 @@ async function submit() {
           ? t('auth.noAccountError')
           : errorText(result.error)
       else {
+        const sent = conversion.beforeLeaving('login_completed')
         state.password = ''
         const workspace = useWorkspace()
         await workspace.initLive()
@@ -287,6 +316,7 @@ async function submit() {
         })
         if (workspace.context.value && destination === `${workspace.base.value}/overview`)
           useState<string | null>('workspace-home-redirect', () => null).value = destination
+        await sent
         await navigateTo(destination)
       }
     } else if (props.mode === 'forgot') {
@@ -328,6 +358,7 @@ async function submit() {
   } catch (caught) {
     // The password was right but the organization was closed: say that, and
     // leave no half-open session behind.
+    if (props.mode === 'signup') conversion.track('signup_failed')
     const body = (caught as { data?: { message?: string; data?: { code?: string } } }).data
     if (body?.data?.code === 'ORGANIZATION_CLOSED' || body?.message === 'server.ORGANIZATION_CLOSED') {
       await authClient.signOut().catch(() => {})
@@ -341,15 +372,24 @@ async function submit() {
 async function continueWithGoogle() {
   if (busy.value || googleBusy.value || !available.value) return
   error.value = ''
+  markSignupStarted()
   googleBusy.value = true
+  // Counted on the callback, where the result is known.
+  conversion.rememberGoogle(props.mode === 'signup' ? 'signup' : 'login')
   try {
     const result = await authClient.signIn.google({
       // Supabase creates a new account for a first-time Google identity. Existing
       // identities sign in, so the same provider flow serves both screens.
       callbackURL: `/auth/callback?next=${props.mode === 'signup' ? '/onboarding' : '/app'}`,
     })
-    if (result.error) error.value = errorText(result.error)
+    if (result.error) {
+      conversion.forgetGoogle()
+      if (props.mode === 'signup') conversion.track('signup_failed')
+      error.value = errorText(result.error)
+    }
   } catch (caught) {
+    conversion.forgetGoogle()
+    if (props.mode === 'signup') conversion.track('signup_failed')
     error.value = errorText({ message: caught instanceof Error ? caught.message : '' })
   } finally {
     googleBusy.value = false
@@ -367,6 +407,7 @@ async function continueWithGoogle() {
     class="space-y-5"
     @submit="submit"
     @error="onFormError"
+    @focusin="markSignupStarted"
   >
     <UFormField
       v-if="mode === 'signup'"

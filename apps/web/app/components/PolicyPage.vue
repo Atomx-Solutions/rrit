@@ -2,6 +2,7 @@
 defineProps<{ kind: 'privacy' | 'terms' | 'refund' }>()
 const { data: site, error: siteError } = await useFetch('/api/site')
 const { t } = useI18n()
+const { askConsent: analyticsAvailable, reopen: reopenCookieChoice } = useAnalyticsConsent()
 const { showError } = useFormFeedback()
 watch(siteError, (value) => {
   if (value) showError(t('policy.operatorPendingDescription'), 'warning')
@@ -21,7 +22,10 @@ const titles = {
         <h2>{{ t('policy.metaTitle') }}</h2><p>{{ t('policy.metaDescription') }}</p>
         <h2>{{ t('policy.trialTitle') }}</h2><p>{{ t('policy.trialDescription') }}</p>
         <h2>{{ t('policy.photosTitle') }}</h2><p>{{ t('policy.photosDescription') }}</p>
-        <h2>{{ t('policy.exportTitle') }}</h2><p>{{ t('policy.exportDescription') }}</p></template
+        <h2>{{ t('policy.exportTitle') }}</h2><p>{{ t('policy.exportDescription') }}</p>
+        <h2 id="cookies">{{ t('policy.cookiesTitle') }}</h2><p>{{ t('policy.cookiesNecessary') }}</p>
+        <p>{{ t('policy.cookiesAnalytics') }}</p>
+        <UButton v-if="analyticsAvailable" color="neutral" variant="outline" :label="t('cookies.settings')" @click="reopenCookieChoice" /></template
       >
       <template v-else-if="kind === 'refund'"
         ><h2>{{ t('policy.refundPaymentTitle') }}</h2><p>{{ t('policy.refundPaymentDescription') }}</p>
