@@ -140,4 +140,11 @@ describe('website import prompt', () => {
     expect(prompt).toContain('Never invent a product, price')
     expect(prompt).toContain('Leave a field empty')
   })
+
+  it('writes in the language of the website, and in the screen language only as a fallback', () => {
+    const prompt = websiteImportInstructions('en-US')
+    expect(prompt).toContain('main language of the website itself, never translated')
+    expect(prompt).toContain('only when that language cannot be told')
+    expect(prompt).toContain('its city and its products exactly as the website writes them')
+  })
 })
