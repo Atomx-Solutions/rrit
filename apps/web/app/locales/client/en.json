@@ -2548,5 +2548,22 @@
   "cookies.analyticsTitle": "Analytics cookies",
   "cookies.analyticsDescription": "Help us analyse and improve your experience.",
   "cookies.save": "Save preferences",
-  "cookies.alwaysOn": "Always on"
+  "cookies.alwaysOn": "Always on",
+  "onboarding.website": "Website address",
+  "onboarding.websitePlaceholder": "e.g. www.yourbusiness.com",
+  "onboarding.websiteFill": "Fill with AI",
+  "onboarding.websiteReading": "Reading the website… this usually takes 10–30 seconds.",
+  "onboarding.websiteFilled": "The fields were filled from your website. Check and correct them before you continue.",
+  "onboarding.websiteFailed": "The website could not be read. Please fill in the fields yourself.",
+  "server.WEBSITE_URL_INVALID": "This does not look like a website address. Check it and try again.",
+  "server.WEBSITE_UNREACHABLE": "The website could not be opened. Check the address or fill in the fields yourself.",
+  "server.WEBSITE_EMPTY": "We found too little text on this website. Please fill in the fields yourself.",
+  "server.WEBSITE_IMPORT_BUSY": "Too many requests at once. Please try again in a moment.",
+  "server.WEBSITE_IMPORTS_USED": "The website reading has already been used. Please fill in the fields yourself.",
+  "onboarding.hasWebsite": "Does your business have a website?",
+  "onboarding.entry.website": "Yes, I have a website",
+  "onboarding.entry.websiteHint": "AI reads it and fills in the fields for you. You just check them.",
+  "onboarding.entry.manual": "No, fill in manually",
+  "onboarding.entry.manualHint": "Type in your business details yourself.",
+  "onboarding.entry.switchManual": "Fill in manually"
 }

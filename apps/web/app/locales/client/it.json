@@ -2548,5 +2548,22 @@
   "cookies.analyticsTitle": "Cookie di analisi",
   "cookies.analyticsDescription": "Ci aiutano ad analizzare e migliorare la tua esperienza.",
   "cookies.save": "Salva preferenze",
-  "cookies.alwaysOn": "Sempre attivi"
+  "cookies.alwaysOn": "Sempre attivi",
+  "onboarding.website": "Indirizzo del sito web",
+  "onboarding.websitePlaceholder": "es. www.latuaattivita.ch",
+  "onboarding.websiteFill": "Compila con l’IA",
+  "onboarding.websiteReading": "Lettura del sito… di solito richiede 10–30 secondi.",
+  "onboarding.websiteFilled": "I campi sono stati compilati dal tuo sito. Controllali e correggili prima di continuare.",
+  "onboarding.websiteFailed": "Non è stato possibile leggere il sito. Compila i campi da solo.",
+  "server.WEBSITE_URL_INVALID": "Questo non sembra un indirizzo web. Controllalo e riprova.",
+  "server.WEBSITE_UNREACHABLE": "Non è stato possibile aprire il sito. Controlla l’indirizzo o compila i campi da solo.",
+  "server.WEBSITE_EMPTY": "Su questo sito c’è troppo poco testo. Compila i campi da solo.",
+  "server.WEBSITE_IMPORT_BUSY": "Troppe richieste contemporaneamente. Riprova tra poco.",
+  "server.WEBSITE_IMPORTS_USED": "La lettura del sito è già stata usata. Compila i campi da solo.",
+  "onboarding.hasWebsite": "La tua attività ha un sito web?",
+  "onboarding.entry.website": "Sì, ho un sito web",
+  "onboarding.entry.websiteHint": "L’IA lo legge e compila i campi per te. Devi solo controllarli.",
+  "onboarding.entry.manual": "No, compila manualmente",
+  "onboarding.entry.manualHint": "Inserisci tu i dati della tua attività.",
+  "onboarding.entry.switchManual": "Compila manualmente"
 }

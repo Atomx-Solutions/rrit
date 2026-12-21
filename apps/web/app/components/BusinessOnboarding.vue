@@ -158,6 +158,57 @@ async function saveCountry() {
   if (saved.currency === 'EUR' || saved.currency === 'CHF') countryCurrency.value = saved.currency
   return true
 }
+// A business with a website types its address once; AI reads the site and
+// fills the fields below, which the person then checks and corrects. Nothing
+// is saved until they continue.
+const website = ref('')
+const websiteBusy = ref(false)
+const websiteError = ref('')
+const websiteFilled = ref(false)
+const websiteImportsLeft = ref<number | null>(null)
+// Step one opens with a choice: read the business's website, or type it in.
+// Someone coming back to a brief already started goes straight to the form.
+const entry = ref<'choose' | 'website' | 'manual'>(form.name.trim() || form.description.trim() ? 'manual' : 'choose')
+const showBusinessForm = computed(() => entry.value === 'manual' || websiteFilled.value)
+onMounted(async () => {
+  try {
+    websiteImportsLeft.value = (await $fetch<{ remaining: number }>('/api/onboarding/website')).remaining
+    if (websiteImportsLeft.value === 0 && entry.value === 'choose') entry.value = 'manual'
+  } catch {
+    // The count is only shown; the server still enforces the limit.
+  }
+})
+type WebsiteBrief = {
+  name: string; country: string; city: string; industry: string; description: string; audience: string
+  voice: (typeof voiceOptions)[number]; products: string[]; remaining: number
+}
+async function importWebsite() {
+  if (websiteBusy.value || !website.value.trim() || websiteImportsLeft.value === 0) return
+  websiteBusy.value = true
+  websiteError.value = ''
+  try {
+    const brief = await $fetch<WebsiteBrief>('/api/onboarding/website', {
+      method: 'POST',
+      body: { url: website.value, locale: activeLocale.value },
+      retry: 0,
+    })
+    websiteImportsLeft.value = brief.remaining
+    // What the site does not say is left as the person typed it.
+    for (const key of ['name', 'city', 'industry', 'description', 'audience'] as const)
+      if (brief[key]) form[key] = brief[key]
+    if (!countryLocked.value && isCountryCode(brief.country)) form.country = brief.country
+    if (voiceOptions.includes(brief.voice)) form.voice = t(`onboarding.voiceValue.${brief.voice}`)
+    if (brief.products.length)
+      products.splice(0, products.length, ...brief.products.slice(0, maxProducts).map((text) => ({ id: crypto.randomUUID(), text })))
+    websiteFilled.value = true
+  } catch (problem) {
+    const message = (problem as { data?: { message?: string } }).data?.message
+    if (message === 'server.WEBSITE_IMPORTS_USED') websiteImportsLeft.value = 0
+    websiteError.value = t(message || 'onboarding.websiteFailed')
+  } finally {
+    websiteBusy.value = false
+  }
+}
 const briefContext = computed(() => ({
   name: form.name,
   city: form.city,
@@ -322,6 +373,73 @@ async function finishLater() {
     <span role="status" class="sr-only">{{ t('onboarding.stepStatus', { step: step + 1 }) }}: {{ steps[step] }}</span>
     <UForm :state="form" class="space-y-5" @submit="next" @error="onFormError">
       <template v-if="step === 0">
+        <div v-if="entry === 'choose'" class="space-y-3">
+          <p class="text-sm font-medium text-highlighted">{{ t('onboarding.hasWebsite') }}</p>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <UButton
+              v-for="option in (['website', 'manual'] as const)"
+              :key="option"
+              type="button"
+              color="neutral"
+              variant="outline"
+              class="h-full flex-col items-start gap-2 rounded-xl p-4 text-left font-normal hover:ring-1 hover:ring-primary/40"
+              @click="entry = option"
+            >
+              <span class="flex size-9 items-center justify-center rounded-full bg-elevated text-primary">
+                <UIcon :name="option === 'website' ? 'i-lucide-globe' : 'i-lucide-pencil-line'" class="size-5" />
+              </span>
+              <span class="text-sm font-semibold text-highlighted">{{ t(`onboarding.entry.${option}`) }}</span>
+              <span class="text-xs leading-5 text-muted">{{ t(`onboarding.entry.${option}Hint`) }}</span>
+            </UButton>
+          </div>
+        </div>
+        <div v-else-if="entry === 'website'" class="space-y-2">
+          <UFormField name="website">
+            <div class="flex flex-col gap-2 sm:flex-row">
+              <UInput
+                v-model="website"
+                type="url"
+                inputmode="url"
+                autocomplete="url"
+                maxlength="2048"
+                icon="i-lucide-globe"
+                size="lg"
+                :aria-label="t('onboarding.website')"
+                :placeholder="t('onboarding.websitePlaceholder')"
+                :disabled="websiteBusy || websiteImportsLeft === 0"
+                class="w-full"
+                @keydown.enter.prevent="importWebsite"
+              />
+              <UButton
+                type="button"
+                icon="i-lucide-sparkles"
+                size="lg"
+                :loading="websiteBusy"
+                :disabled="!website.trim() || websiteImportsLeft === 0"
+                class="shrink-0 justify-center"
+                @click="importWebsite"
+                >{{ t('onboarding.websiteFill') }}</UButton
+              >
+            </div>
+          </UFormField>
+          <p v-if="websiteBusy" role="status" class="text-xs text-muted">{{ t('onboarding.websiteReading') }}</p>
+          <p v-else-if="websiteError" role="alert" class="text-xs text-error">{{ websiteError }}</p>
+          <p v-else-if="websiteFilled" role="status" class="flex items-center gap-1.5 text-xs text-success">
+            <UIcon name="i-lucide-circle-check" class="size-3.5 shrink-0" />{{ t('onboarding.websiteFilled') }}
+          </p>
+          <UButton
+            v-if="!websiteFilled"
+            type="button"
+            size="xs"
+            color="neutral"
+            variant="link"
+            class="px-0"
+            :disabled="websiteBusy"
+            @click="entry = 'manual'"
+            >{{ t('onboarding.entry.switchManual') }}</UButton
+          >
+        </div>
+        <template v-if="showBusinessForm">
         <UFormField :label="t('onboarding.businessName')" name="name" required
           ><UInput
             v-model="form.name"
@@ -428,6 +546,7 @@ async function finishLater() {
             </UButton>
           </div>
         </UFormField>
+        </template>
       </template>
       <template v-else-if="step === 1">
         <div v-for="(product, i) in products" :key="product.id">
@@ -502,6 +621,7 @@ async function finishLater() {
           @click="step--"
           >{{ t('onboarding.back') }}</UButton
         ><UButton
+          v-if="step > 0 || showBusinessForm"
           :loading="busy"
           type="submit"
           trailing-icon="i-lucide-arrow-right"

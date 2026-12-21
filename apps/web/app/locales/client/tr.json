@@ -2548,5 +2548,22 @@
   "cookies.analyticsTitle": "Analiz çerezleri",
   "cookies.analyticsDescription": "Deneyiminizi analiz edip iyileştirmemize yardımcı olur.",
   "cookies.save": "Tercihleri kaydet",
-  "cookies.alwaysOn": "Her zaman açık"
+  "cookies.alwaysOn": "Her zaman açık",
+  "onboarding.website": "Web sitesi adresi",
+  "onboarding.websitePlaceholder": "örn. www.isletmeniz.com",
+  "onboarding.websiteFill": "Yapay zekâ ile doldur",
+  "onboarding.websiteReading": "Site okunuyor… bu genellikle 10–30 saniye sürer.",
+  "onboarding.websiteFilled": "Alanlar web sitenizden dolduruldu. Devam etmeden önce kontrol edip düzeltin.",
+  "onboarding.websiteFailed": "Web sitesi okunamadı. Lütfen alanları kendiniz doldurun.",
+  "server.WEBSITE_URL_INVALID": "Bu bir web sitesi adresine benzemiyor. Kontrol edip tekrar deneyin.",
+  "server.WEBSITE_UNREACHABLE": "Web sitesi açılamadı. Adresi kontrol edin veya alanları kendiniz doldurun.",
+  "server.WEBSITE_EMPTY": "Bu sitede yeterli metin bulunamadı. Lütfen alanları kendiniz doldurun.",
+  "server.WEBSITE_IMPORT_BUSY": "Aynı anda çok fazla istek var. Lütfen biraz sonra tekrar deneyin.",
+  "server.WEBSITE_IMPORTS_USED": "Web sitesi okuma hakkı zaten kullanıldı. Lütfen alanları kendiniz doldurun.",
+  "onboarding.hasWebsite": "İşletmenizin web sitesi var mı?",
+  "onboarding.entry.website": "Evet, web sitem var",
+  "onboarding.entry.websiteHint": "Yapay zekâ siteyi okur ve alanları sizin için doldurur. Siz sadece kontrol edersiniz.",
+  "onboarding.entry.manual": "Hayır, elle doldur",
+  "onboarding.entry.manualHint": "İşletme bilgilerinizi kendiniz yazın.",
+  "onboarding.entry.switchManual": "Elle doldur"
 }

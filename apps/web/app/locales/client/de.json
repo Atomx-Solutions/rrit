@@ -2548,5 +2548,22 @@
   "cookies.analyticsTitle": "Analyse-Cookies",
   "cookies.analyticsDescription": "Helfen uns, dein Erlebnis zu analysieren und zu verbessern.",
   "cookies.save": "Einstellungen speichern",
-  "cookies.alwaysOn": "Immer aktiv"
+  "cookies.alwaysOn": "Immer aktiv",
+  "onboarding.website": "Website-Adresse",
+  "onboarding.websitePlaceholder": "z. B. www.deinunternehmen.ch",
+  "onboarding.websiteFill": "Mit KI ausfüllen",
+  "onboarding.websiteReading": "Website wird gelesen… das dauert meist 10–30 Sekunden.",
+  "onboarding.websiteFilled": "Die Felder wurden von deiner Website ausgefüllt. Prüfe und korrigiere sie, bevor du weitermachst.",
+  "onboarding.websiteFailed": "Die Website konnte nicht gelesen werden. Bitte fülle die Felder selbst aus.",
+  "server.WEBSITE_URL_INVALID": "Das sieht nicht nach einer Website-Adresse aus. Prüfe sie und versuche es erneut.",
+  "server.WEBSITE_UNREACHABLE": "Die Website konnte nicht geöffnet werden. Prüfe die Adresse oder fülle die Felder selbst aus.",
+  "server.WEBSITE_EMPTY": "Auf dieser Website gibt es zu wenig Text. Bitte fülle die Felder selbst aus.",
+  "server.WEBSITE_IMPORT_BUSY": "Zu viele Anfragen gleichzeitig. Bitte versuche es gleich erneut.",
+  "server.WEBSITE_IMPORTS_USED": "Das Lesen der Website wurde bereits genutzt. Bitte fülle die Felder selbst aus.",
+  "onboarding.hasWebsite": "Hat dein Unternehmen eine Website?",
+  "onboarding.entry.website": "Ja, ich habe eine Website",
+  "onboarding.entry.websiteHint": "Die KI liest sie und füllt die Felder für dich aus. Du prüfst sie nur.",
+  "onboarding.entry.manual": "Nein, manuell ausfüllen",
+  "onboarding.entry.manualHint": "Gib die Angaben zu deinem Unternehmen selbst ein.",
+  "onboarding.entry.switchManual": "Manuell ausfüllen"
 }

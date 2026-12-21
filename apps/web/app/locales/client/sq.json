@@ -2548,5 +2548,22 @@
   "cookies.analyticsTitle": "Cookies analitike",
   "cookies.analyticsDescription": "Për analizimin dhe përmirësimin e përvojës.",
   "cookies.save": "Ruaj preferencat",
-  "cookies.alwaysOn": "Gjithmonë aktive"
+  "cookies.alwaysOn": "Gjithmonë aktive",
+  "onboarding.website": "Adresa e website-it",
+  "onboarding.websitePlaceholder": "p.sh. www.biznesiyt.com",
+  "onboarding.websiteFill": "Plotëso me AI",
+  "onboarding.websiteReading": "Po lexohet faqja… zakonisht zgjat 10–30 sekonda.",
+  "onboarding.websiteFilled": "Fushat u plotësuan nga faqja. Kontrolloji dhe korrigjoji para se të vazhdosh.",
+  "onboarding.websiteFailed": "Faqja nuk u lexua. Plotëso fushat vetë.",
+  "server.WEBSITE_URL_INVALID": "Kjo adresë nuk duket si një faqe interneti. Kontrolloje dhe provo përsëri.",
+  "server.WEBSITE_UNREACHABLE": "Faqja nuk u hap. Kontrollo adresën ose plotëso fushat vetë.",
+  "server.WEBSITE_EMPTY": "Në këtë faqe nuk gjetëm mjaft tekst. Plotëso fushat vetë.",
+  "server.WEBSITE_IMPORT_BUSY": "Shumë kërkesa në të njëjtën kohë. Provo përsëri pas pak.",
+  "server.WEBSITE_IMPORTS_USED": "Leximi i faqes është përdorur tashmë. Plotëso fushat vetë.",
+  "onboarding.hasWebsite": "A ke website për biznesin?",
+  "onboarding.entry.website": "Po, kam website",
+  "onboarding.entry.websiteHint": "AI e lexon faqen dhe i plotëson fushat për ty. Ti vetëm i kontrollon.",
+  "onboarding.entry.manual": "Jo, plotëso manualisht",
+  "onboarding.entry.manualHint": "Shkruaj vetë të dhënat e biznesit.",
+  "onboarding.entry.switchManual": "Plotëso manualisht"
 }
