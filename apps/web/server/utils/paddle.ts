@@ -100,6 +100,8 @@ export async function createPaddleTransaction(input: {
     description: string
   }>
   customData: Record<string, string>
+  // A business buyer saved before paying; a private buyer fills in Paddle.
+  buyer?: { customerId: string; addressId: string; businessId: string } | null
 }) {
   const apiKey = paddleApiKey()
   if (!apiKey) throw new Error('PADDLE_API_KEY is not configured')
@@ -169,6 +171,9 @@ export async function createPaddleTransaction(input: {
         },
       })),
       custom_data: input.customData,
+      ...(input.buyer
+        ? { customer_id: input.buyer.customerId, address_id: input.buyer.addressId, business_id: input.buyer.businessId }
+        : {}),
     }),
   })
   const payload = await response.json().catch(() => null) as {

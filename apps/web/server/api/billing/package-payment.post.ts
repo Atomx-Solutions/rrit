@@ -15,5 +15,5 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 503, message: 'server.PAYMENTS_NOT_CONFIGURED', data: { code: 'PADDLE_NOT_CONFIGURED' } })
 
   return withBusinessTransaction(user.id, (client, business) =>
-    startPackagePayment(client, business.id, body.data.packageId, body.data.autoRenew === true))
+    startPackagePayment(client, business.id, body.data.packageId, body.data.autoRenew === true, user.email))
 })

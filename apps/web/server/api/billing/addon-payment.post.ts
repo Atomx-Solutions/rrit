@@ -41,6 +41,6 @@ export default defineEventHandler(async (event) => {
       if (failure) throw createError({ ...failure, data: { code: (error as { message: string }).message } })
       throw error
     }
-    return startPackagePayment(client, business.id, packageId)
+    return startPackagePayment(client, business.id, packageId, false, user.email)
   })
 })

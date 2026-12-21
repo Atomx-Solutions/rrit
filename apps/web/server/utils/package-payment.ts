@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg'
 import { createPaddleTransaction } from './paddle'
+import { paddleBuyerForPayment, readBillingProfile } from './billing-profile'
 import { belowPaddleMinimum } from '../../shared/utils/paddle-minimum'
 
 /**
@@ -7,7 +8,17 @@ import { belowPaddleMinimum } from '../../shared/utils/paddle-minimum'
  * from the team or an add-on the customer put together. With autoRenew the
  * package becomes a monthly Paddle subscription; otherwise it is paid once.
  */
-export async function startPackagePayment(client: PoolClient, businessId: string, packageId: string, autoRenew = false) {
+export async function startPackagePayment(
+  client: PoolClient,
+  businessId: string,
+  packageId: string,
+  autoRenew = false,
+  buyerEmail = '',
+) {
+  // Every payment first knows who buys: a private person or a business whose
+  // details the invoice must carry.
+  if (!(await readBillingProfile(client, businessId)))
+    throw createError({ statusCode: 409, message: 'server.BILLING_PROFILE_REQUIRED', data: { code: 'BILLING_PROFILE_REQUIRED' } })
   const result = await client.query<{
     id: string; organization_id: string; posts_included: number; videos_included: number
     credits_included: number; price_cents: number; currency: string; post_price_cents: number; video_price_cents: number
@@ -84,7 +95,17 @@ export async function startPackagePayment(client: PoolClient, businessId: string
       isAddOn ? 'add_on' : 'parent_package', renews],
   )).rows[0]
 
+  let buyer: Awaited<ReturnType<typeof paddleBuyerForPayment>>
+  try {
+    buyer = await paddleBuyerForPayment(client, businessId, buyerEmail)
+  } catch (error) {
+    // Paddle refuses an address or tax number it cannot accept; the customer
+    // corrects the details instead of paying without them.
+    console.warn('Paddle buyer could not be prepared', { error: (error as Error).message })
+    throw createError({ statusCode: 422, message: 'server.BILLING_PROFILE_REJECTED', data: { code: 'BILLING_PROFILE_REJECTED' } })
+  }
   const transactionId = await createPaddleTransaction({
+    buyer,
     amountCents: packageRow.price_cents,
     currency: packageRow.currency,
     description: `Framic purchase: ${packageRow.posts_included} posts, ${packageRow.videos_included} videos, ${packageRow.credits_included} credits`,
