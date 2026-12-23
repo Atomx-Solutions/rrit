@@ -306,8 +306,8 @@ const year = new Date().getFullYear()
     >
       <template #top>
         <UContainer class="max-w-[1220px] px-10 max-sm:px-6">
-          <div class="grid grid-cols-[1.6fr_1fr_1fr] gap-[55px] max-sm:grid-cols-2 max-sm:gap-x-5 max-sm:gap-y-[34px]">
-            <div class="max-sm:col-span-2">
+          <div class="grid grid-cols-[1.5fr_0.8fr_0.8fr_1.2fr] gap-8 max-lg:grid-cols-2 max-sm:grid-cols-1 max-sm:gap-y-[34px]">
+            <div class="max-lg:col-span-2 max-sm:col-span-1">
               <p class="text-[27px] font-medium leading-[1.25] tracking-[-1px] max-sm:text-[26px]">{{ t('public.moreTime') }}<br /><span class="text-primary">{{ t('public.forYourBusiness') }}</span></p>
               <span class="mt-[18px] block text-xs text-muted">{{ t('public.youWithBusiness') }}</span>
             </div>
@@ -321,6 +321,11 @@ const year = new Date().getFullYear()
               <p class="mb-2 text-[9px] tracking-[1.1px] text-muted">{{ t('public.getStarted') }}</p>
               <ULink v-if="canRegister" class="py-0.5 hover:text-primary" to="/signup">{{ t('public.createAccount') }}</ULink
               ><ULink class="py-0.5 hover:text-primary" :to="accountLink.to">{{ signedIn ? accountLink.label : t('public.loginAccount') }}</ULink><ULink class="py-0.5 hover:text-primary" to="/help">{{ t('public.helpCenter') }}</ULink>
+            </nav>
+            <nav class="flex min-w-0 flex-col items-start gap-[14px] text-[13px] max-sm:gap-3 max-sm:text-xs" :aria-label="t('public.support')">
+              <p class="mb-2 text-[9px] tracking-[1.1px] text-muted">{{ t('public.support') }}</p>
+              <ULink class="inline-flex items-center gap-2 py-0.5 hover:text-primary" to="https://wa.me/38345677401" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp: +383 45 677 401"><UIcon name="i-simple-icons-whatsapp" class="size-4 shrink-0" aria-hidden="true" />+383 45 677 401</ULink>
+              <ULink class="break-all py-0.5 hover:text-primary" to="mailto:altin.hamza@atomx-solutions.com">altin.hamza@atomx-solutions.com</ULink>
             </nav>
           </div>
           <div class="flex items-center justify-between gap-[35px] py-10 pb-4 max-sm:gap-5 max-sm:py-8 max-sm:pb-3">
