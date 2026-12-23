@@ -48,7 +48,6 @@ async function disconnect() {
         variant="outline"
         color="success"
       >{{ t('tiktok.connected') }}</UBadge>
-      <UBadge v-else variant="outline" color="neutral">{{ t('social.comingSoon') }}</UBadge>
     </div>
     <SocialAccountTakenAlert v-if="taken" class="sm:max-lg:order-last sm:max-lg:basis-full" />
     <p v-if="error" class="text-sm text-error sm:max-lg:order-last sm:max-lg:basis-full">{{ error }}</p>
@@ -56,7 +55,7 @@ async function disconnect() {
       <UButton
         type="button"
         :loading="busy"
-        :disabled="!status?.configured || status?.connection?.status !== 'connected'"
+        :disabled="!status?.configured"
         :color="status?.connection?.status === 'connected' ? 'neutral' : 'primary'"
         :variant="status?.connection?.status === 'connected' ? 'soft' : 'solid'"
         :icon="status?.connection?.status === 'connected' ? 'i-lucide-refresh-cw' : 'i-lucide-plug-zap'"
